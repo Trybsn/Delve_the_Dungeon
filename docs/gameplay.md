@@ -118,13 +118,15 @@ Stored damage and charges reset to 0 at the start of each fight.
 
 Each enemy repeats its pattern from left to right, then starts again. Every enemy has at least one non-attack move, so the Rogue always gets openings. The percentage after Guard is how much it reduces the damage of the player's next action **(call)**.
 
+Every enemy has its own names for its attacks, never just "Attack". The number after a name is its damage.
+
 ### Floor 1
 
 | Enemy | HP | Pattern |
 |---|---|---|
-| Slime | 20 | Attack 6 → Attack 6 → Guard 50% |
+| Slime | 20 | Slam 6 → Slam 6 → Guard 50% |
 | Bat | 16 | Drain Bite 5 → Drain Bite 5 → Screech (Weaken, 2 turns) |
-| Goblin | 18 | Attack 5 → Steal 1 stamina → Heavy Attack 9 |
+| Goblin | 18 | Stab 5 → Steal 1 stamina → Lunge 9 |
 
 Drain Bite heals the Bat for half of the damage the player actually takes.
 
@@ -132,24 +134,24 @@ Drain Bite heals the Bat for half of the damage the player actually takes.
 
 | Enemy | HP | Pattern |
 |---|---|---|
-| Skeleton | 32 | Guard 60% → Heavy Attack 14 → Attack 8 |
-| Spider | 26 | Venom Bite 5 (Poison: 2 damage, 3 turns) → Attack 8 → Web (removes 1 stamina) |
-| Cultist | 28 | Ritual (+3 Strength) → Attack 6 → Attack 6 |
+| Skeleton | 32 | Guard 60% → Skull Splitter 14 → Bone Slash 8 |
+| Spider | 26 | Venom Bite 5 (Poison: 2 damage, 3 turns) → Pounce 8 → Web (removes 1 stamina) |
+| Cultist | 28 | Ritual (+3 Strength) → Dark Bolt 6 → Dark Bolt 6 |
 
 ### Floor 3
 
 | Enemy | HP | Pattern |
 |---|---|---|
-| Golem | 55 | Attack 10 → Charge up → Smash 26 → Guard 75% |
-| Wraith | 42 | Drain 2 stamina → Attack 13 → Attack 13 |
-| Dark Knight | 48 | Guard 65% → Attack 12 → Battle Cry (+3 Strength) → Heavy Attack 18 |
+| Golem | 55 | Stone Fist 10 → Charge up → Smash 26 → Guard 75% |
+| Wraith | 42 | Drain 2 stamina → Soul Rend 13 → Soul Rend 13 |
+| Dark Knight | 48 | Guard 65% → Sword Cut 12 → Battle Cry (+3 Strength) → Execute 18 |
 
 ### Bosses
 
 | Floor | Boss | HP | Pattern |
 |---|---|---|---|
-| 1 | Slime King | 55 | Attack 7 → Guard 50% → Heavy Attack 12 |
-| 2 | Necromancer | 95 | Curse (Weaken, 3 turns) → Attack 12 → Attack 12 → Heal 10 |
+| 1 | Slime King | 55 | Crown Bash 7 → Guard 50% → Royal Crush 12 |
+| 2 | Necromancer | 95 | Curse (Weaken, 3 turns) → Bone Spear 12 → Bone Spear 12 → Heal 10 |
 | 3 | Dragon | 110 | Claw 11 → Ember Breath 5 (Burn: 2 damage, 3 turns) → Inhale → Fire Breath 26 → Guard 60% |
 
 The Slime King deals 50% more damage while below half HP.

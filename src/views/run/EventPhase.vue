@@ -1,7 +1,12 @@
 <template>
   <section class="event">
-    <h1>{{ EVENTS[eventId].name }}</h1>
-    <p>{{ EVENTS[eventId].text }}</p>
+    <div class="intro">
+      <WallScene class="picture"><PixelSprite :rows="EVENT_SPRITES[eventId]" /></WallScene>
+      <div>
+        <h1>{{ EVENTS[eventId].name }}</h1>
+        <p>{{ EVENTS[eventId].text }}</p>
+      </div>
+    </div>
     <ChoiceCard
       v-for="choice in choices"
       :key="choice.id"
@@ -26,9 +31,12 @@ import { computed, ref } from 'vue';
 
 import ChoiceCard from '@/components/ChoiceCard.vue';
 import EffectText from '@/components/EffectText.vue';
+import PixelSprite from '@/components/PixelSprite.vue';
+import WallScene from '@/components/WallScene.vue';
 import { EVENTS } from '@/content/events';
 import type { Choice, EventId, RunState } from '@/engine';
 import { getEventChoices } from '@/engine';
+import { EVENT_SPRITES } from '@/sprites/events';
 
 const { run, eventId } = defineProps<{ run: RunState; eventId: EventId }>();
 const emit = defineEmits<{ choose: [choice: Choice] }>();
@@ -48,6 +56,52 @@ function confirm(): void {
   flex: 1;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.intro {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.picture {
+  --floor: 1.5rem;
+
+  height: 8rem;
+  margin-inline: -1rem;
+  padding-bottom: 0.5rem;
+}
+
+/* Tall phones have space for a larger picture. */
+@media (min-height: 800px) and (max-width: 699px) {
+  .picture {
+    --pixel: 0.25rem;
+    --floor: 2rem;
+
+    height: 11rem;
+    padding-bottom: 0.75rem;
+  }
+}
+
+/* On small phones, a small picture is next to the text. */
+@media (max-height: 700px) {
+  .intro {
+    grid-template-columns: 1fr auto;
+  }
+
+  .picture {
+    --pixel: 0.125rem;
+    --floor: 1rem;
+
+    order: 1;
+    width: 5rem;
+    height: 5rem;
+    margin: 0;
+    padding: 0 0 0.25rem;
+  }
+
+  .picture :deep(.torch) {
+    display: none;
+  }
 }
 
 .line {

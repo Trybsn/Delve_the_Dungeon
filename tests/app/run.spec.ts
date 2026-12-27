@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
+import { EVENTS } from '../../src/content/events';
+
 /** Starts a run with a fixed seed, so that every test run plays the same game. */
 async function startRun(page: Page, seed: number): Promise<void> {
   await page.addInitScript((value) => {
@@ -147,7 +149,7 @@ test('a boss fight with many effects still fits on a small phone', async ({ page
   await startRun(page, 1);
   await page.locator('.room.open').first().click();
   await changeFight(page, { guard: 50 }, { stored: 12, weaken: 2, burn: { damage: 2, turns: 3 } });
-  await expect(page.getByText('Weakened 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Weakened 2' })).toBeVisible();
   await expect(action(page, 'Retaliate')).toBeInViewport({ ratio: 1 });
 });
 
@@ -163,7 +165,7 @@ test('statuses and the intent are explained on tap and on hover, inside the scre
     ['Enraged', 'below half HP'],
     ['Weakened', '25% less damage for 2 more turns'],
     ['Burn', '2 damage after your action each turn, for 3 more turns'],
-    ['Heavy Attack', 'Attacks you'],
+    ['Royal Crush', 'Deals 18 damage.'],
   ]) {
     await page.getByRole('button', { name }).tap();
     await expect(tip).toContainText(text);
@@ -265,6 +267,27 @@ for (const [width, height] of [
       expect(await button.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
     }
     expect(heights.size).toBe(1);
+  });
+}
+
+for (const [width, height] of [
+  [360, 640],
+  [412, 915],
+  [1366, 720],
+]) {
+  test(`every event fits without scrolling (${width}×${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startRun(page, 1);
+    for (const id of Object.keys(EVENTS)) {
+      await page.evaluate((eventId) => {
+        const { __vue_app__: app } = document.querySelector('#app') as any;
+        const store = app.config.globalProperties.$pinia._s.get('run');
+        store.run = { ...store.run, phase: { type: 'event', eventId } };
+      }, id);
+      await expect(page.getByRole('heading', { name: EVENTS[id as keyof typeof EVENTS].name })).toBeVisible();
+      await expect(page.locator('.event .picture')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.confirm')).toBeInViewport({ ratio: 1 });
+    }
   });
 }
 

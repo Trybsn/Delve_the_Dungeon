@@ -1,6 +1,8 @@
 <template>
   <section class="end">
-    <CharacterSprite :name="run.character.classId" :scale="9" :class="{ fallen: !won }" />
+    <WallScene class="end-scene">
+      <CharacterSprite :name="run.character.classId" :scale="4" :class="{ fallen: !won }" />
+    </WallScene>
     <h1>{{ won ? 'The Slime King has fallen' : 'Your run ends here' }}</h1>
     <p v-if="won">You cleared floor {{ run.floor }}.</p>
     <p v-else>
@@ -26,6 +28,7 @@ import { IonButton } from '@ionic/vue';
 import { computed } from 'vue';
 
 import CharacterSprite from '@/components/CharacterSprite.vue';
+import WallScene from '@/components/WallScene.vue';
 import type { RunState } from '@/engine';
 
 const { run } = defineProps<{ run: RunState; cause: string }>();
@@ -41,6 +44,12 @@ const won = computed(() => run.phase.type === 'victory');
   flex-direction: column;
   gap: 0.75rem;
   justify-content: flex-end;
+}
+
+.end-scene {
+  flex: 1;
+  min-height: 11rem;
+  margin: -0.25rem -1rem 0;
 }
 
 .fallen {

@@ -5,8 +5,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     name: 'Slime',
     hp: 20,
     pattern: [
-      { name: 'Attack', type: 'attack', damage: 6 },
-      { name: 'Attack', type: 'attack', damage: 6 },
+      { name: 'Slam', type: 'attack', damage: 6 },
+      { name: 'Slam', type: 'attack', damage: 6 },
       { name: 'Guard', type: 'guard', percent: 50 },
     ],
   },
@@ -23,9 +23,9 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     name: 'Goblin',
     hp: 18,
     pattern: [
-      { name: 'Attack', type: 'attack', damage: 5 },
+      { name: 'Stab', type: 'attack', damage: 5 },
       { name: 'Steal', type: 'drainStamina', amount: 1 },
-      { name: 'Heavy Attack', type: 'attack', damage: 9 },
+      { name: 'Lunge', type: 'attack', damage: 9 },
     ],
   },
   slimeKing: {
@@ -33,9 +33,9 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 55,
     enragedPercent: 50,
     pattern: [
-      { name: 'Attack', type: 'attack', damage: 7 },
+      { name: 'Crown Bash', type: 'attack', damage: 7 },
       { name: 'Guard', type: 'guard', percent: 50 },
-      { name: 'Heavy Attack', type: 'attack', damage: 12 },
+      { name: 'Royal Crush', type: 'attack', damage: 12 },
     ],
   },
 };

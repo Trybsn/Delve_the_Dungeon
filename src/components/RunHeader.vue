@@ -2,7 +2,7 @@
   <header>
     <div class="line">
       <InfoTip class="character" align="start" :label="`${CLASSES[run.character.classId].name}: show stats`">
-        <span class="tile portrait"><CharacterSprite :name="run.character.classId" /></span>
+        <span class="tile portrait"><CharacterSprite :name="run.character.classId" :scale="2" portrait /></span>
         <template #tip>
           <b>{{ CLASSES[run.character.classId].name }}</b>
           <span v-for="[name, value] in stats" :key="name" class="stat">{{ name }}: {{ value }}</span>
@@ -59,7 +59,7 @@ const stats = computed(() => {
   display: block;
   width: 2.5rem;
   height: 2.5rem;
-  padding: 0.375rem;
+  padding: 0.25rem;
 }
 
 .character :deep(.bubble) {

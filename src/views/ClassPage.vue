@@ -12,7 +12,7 @@
           @click="selected = id"
         >
           <span class="top">
-            <CharacterSprite :name="id" :scale="6" />
+            <CharacterSprite :name="id" :scale="3" />
             <span>
               <span class="display">{{ definition.name }}</span>
               <span class="stats">

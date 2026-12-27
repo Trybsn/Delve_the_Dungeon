@@ -28,6 +28,10 @@
 
   --notch: 0.25rem;
 
+  /* A few bricks, drawn with pixels of 0.1875rem. Used on top of the colour of the wall. */
+  --bricks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48' shape-rendering='crispEdges'%3E%3Cg fill='%23262144'%3E%3Cpath d='M4 8h14v1H4zM4 3h1v5H4zM42 16h15v1H42zM56 11h1v5h-1zM20 28h13v1H20zM20 23h1v5h-1zM33 28h7v1h-7zM50 40h12v1H50zM61 35h1v5h-1zM6 44h10v1H6zM6 39h1v5H6z'/%3E%3C/g%3E%3Cg fill='%23383160'%3E%3Cpath d='M5 3h13v1H5zM42 11h14v1H42zM21 23h12v1H21zM50 35h11v1H50zM7 39h9v1H7z'/%3E%3C/g%3E%3C/svg%3E")
+    0 0 / 12rem 9rem;
+
   --ion-font-family: 'Chakra Petch', sans-serif;
   /* For headings and names. It is too heavy for longer text. */
   --display-font: 'Jersey 10', 'Chakra Petch', sans-serif;

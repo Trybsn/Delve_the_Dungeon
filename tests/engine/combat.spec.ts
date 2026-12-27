@@ -167,7 +167,7 @@ describe('enemies', () => {
       names.push(getIntent(fightOf(run)).move.name);
       run = play(run, 'rest').run;
     }
-    expect(names).toEqual(['Attack', 'Attack', 'Guard', 'Attack', 'Attack']);
+    expect(names).toEqual(['Slam', 'Slam', 'Guard', 'Slam', 'Slam']);
   });
 
   test('Drain Bite heals the Bat for half of the damage taken, rounded down', () => {

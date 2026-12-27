@@ -58,13 +58,16 @@ export function describeEventChoice(choice: EventChoiceDef): TextPart[][] {
   });
 }
 
-/** Explains an enemy's move, without repeating its name. Only attacks show exact numbers before they happen. */
-export function describeMove(move: EnemyMove): string {
+/**
+ * Explains an enemy's move, without repeating its name. Only attacks show exact numbers before they
+ * happen. `damage` is the current damage of an attack, as in the intent.
+ */
+export function describeMove(move: EnemyMove, damage = 0): string {
   switch (move.type) {
     case 'attack':
       return move.drainPercent
-        ? `Attacks you and heals for ${move.drainPercent}% of the damage you take.`
-        : 'Attacks you.';
+        ? `Deals ${damage} damage and heals for ${move.drainPercent}% of the damage you take.`
+        : `Deals ${damage} damage.`;
     case 'guard':
       return 'Takes less damage during your next turn.';
     case 'weaken':

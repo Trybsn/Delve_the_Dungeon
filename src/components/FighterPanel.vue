@@ -8,13 +8,18 @@
       <!-- Keeps its space when it is empty, so that nothing moves when a status starts or ends. -->
       <div class="statuses">
         <InfoTip
-          v-for="{ label, text } in statuses"
-          :key="label"
+          v-for="{ id, name: status, value, text } in statuses"
+          :key="id"
           class="status"
-          :text="text"
+          :label="value ? `${status} ${value}` : status"
           :align="side === 'enemy' ? 'end' : 'start'"
-          >{{ label }}</InfoTip
         >
+          <PixelSprite :rows="EFFECT_SPRITES[id]" :scale="2" />{{ value }}
+          <template #tip
+            ><b>{{ status }}</b
+            ><br />{{ text }}</template
+          >
+        </InfoTip>
       </div>
     </div>
     <div class="body" :class="{ acting: effects.acting, hit: effects.hit }">
@@ -29,13 +34,18 @@
 <script setup lang="ts">
 import CharacterSprite from './CharacterSprite.vue';
 import InfoTip from './InfoTip.vue';
+import PixelSprite from './PixelSprite.vue';
 import StatBar from './StatBar.vue';
 
 import type { SideEffects } from '@/composables/useFightPlayback';
-import type { ClassId, EnemyId, Side } from '@/engine';
+import type { ClassId, EnemyId, Side, StatusId } from '@/engine';
+import { EFFECT_SPRITES } from '@/sprites/effects';
 
 export interface StatusInfo {
-  label: string;
+  id: StatusId;
+  name: string;
+  /** Its strength or the remaining turns, next to the icon. */
+  value?: string;
   /** Explains what the status does. */
   text: string;
 }
@@ -56,14 +66,10 @@ defineProps<{
 .fighter {
   --lunge: -1.5rem;
 
-  /* Characters grow on tall screens. Whole steps of 1rem keep their pixels even. */
-  --sprite: 6rem;
-  --sprite: clamp(6rem, round(down, (100dvh - 28rem) / 2, 1rem), 10rem);
-
   display: grid;
   grid-template-areas: 'above above' 'info body';
   /* A fixed width, because a long intent above would make an automatic column wider. */
-  grid-template-columns: minmax(0, 18rem) var(--sprite);
+  grid-template-columns: minmax(0, 18rem) auto;
   gap: 0.5rem 1.25rem;
   align-content: end;
   align-items: end;
@@ -75,7 +81,7 @@ defineProps<{
   --lunge: 1.5rem;
 
   grid-template-areas: 'body info';
-  grid-template-columns: var(--sprite) minmax(0, 18rem);
+  grid-template-columns: auto minmax(0, 18rem);
   align-content: center;
   justify-content: start;
 }
@@ -115,11 +121,26 @@ defineProps<{
 .body {
   position: relative;
   grid-area: body;
-  width: var(--sprite);
+}
+
+/* A shadow on the floor. Under the Bat, it shows that the Bat is flying. */
+.body::before {
+  position: absolute;
+  right: 6%;
+  bottom: calc(-1 * var(--pixel));
+  left: 6%;
+  height: calc(3 * var(--pixel));
+  content: '';
+  background: rgb(20 17 31 / 55%);
+}
+
+.body svg {
+  position: relative;
 }
 
 .elite {
-  filter: hue-rotate(-60deg) drop-shadow(0.1875rem 0 0 var(--torch)) drop-shadow(-0.1875rem 0 0 var(--torch));
+  filter: hue-rotate(-60deg) drop-shadow(var(--pixel) 0 0 var(--torch))
+    drop-shadow(calc(-1 * var(--pixel)) 0 0 var(--torch));
 }
 
 .statuses {
@@ -131,15 +152,21 @@ defineProps<{
 }
 
 .status {
+  font-weight: 700;
   color: var(--torch);
 }
 
-/* A larger area to tap than the text itself. */
+/* A larger area to tap than the icon itself. */
 .status :deep(button) {
   position: relative;
-  min-height: 1.75rem;
-  text-decoration: underline dotted;
-  text-underline-offset: 0.25rem;
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  height: 1.75rem;
+}
+
+.statuses :deep(.bubble) {
+  font-weight: 500;
 }
 
 .status :deep(button)::after {

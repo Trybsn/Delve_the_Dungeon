@@ -81,6 +81,9 @@ export interface StatusEffect {
   turns: number;
 }
 
+/** Everything that can be shown as active on a fighter. */
+export type StatusId = 'guard' | 'strength' | 'enraged' | 'weaken' | 'poison' | 'burn';
+
 export type EnemyMove = { name: string } & (
   | {
       type: 'attack';

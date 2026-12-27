@@ -8,6 +8,7 @@
       :selected="selected === option.id"
       @click="selected = option.id"
     >
+      <PixelSprite class="icon" :rows="EFFECT_SPRITES[option.id]" :scale="3" />
       <span class="top">
         <span class="display">{{ option.name }}</span>
         <span class="rarity" :class="option.rarity">{{ RARITY_LABELS[option.rarity] }}</span>
@@ -28,8 +29,10 @@ import { IonButton } from '@ionic/vue';
 import { computed, ref } from 'vue';
 
 import ChoiceCard from '@/components/ChoiceCard.vue';
+import PixelSprite from '@/components/PixelSprite.vue';
 import type { Choice, Rarity, RunState, UpgradeId } from '@/engine';
 import { getUpgradeInfo } from '@/engine';
+import { EFFECT_SPRITES } from '@/sprites/effects';
 
 const { run, options } = defineProps<{ run: RunState; options: UpgradeId[]; source: 'level' | 'event' }>();
 const emit = defineEmits<{ choose: [choice: Choice] }>();
@@ -50,6 +53,17 @@ function confirm(): void {
   flex: 1;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.card {
+  position: relative;
+  padding-left: 4.25rem;
+}
+
+.icon {
+  position: absolute;
+  top: 0.875rem;
+  left: 1rem;
 }
 
 .top {

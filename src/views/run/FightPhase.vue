@@ -1,6 +1,6 @@
 <template>
   <section class="fight">
-    <div class="stage">
+    <div class="stage" :style="{ '--enemy-columns': CHARACTER_SPRITES[fight.enemyId].length }">
       <FighterPanel
         side="enemy"
         :sprite="fight.enemyId"
@@ -12,7 +12,7 @@
         :effects="effects.enemy"
       >
         <template #above>
-          <InfoTip :text="describeMove(intent.move)" align="end">
+          <InfoTip :text="describeMove(intent.move, intent.damage)" align="end">
             <span class="tile intent" :class="intent.kind">
               <PixelIcon :name="intent.kind === 'guard' ? 'defend' : intent.kind" />
               <span v-if="intent.damage !== undefined" class="display amount">{{ intent.damage }}</span>
@@ -76,6 +76,7 @@ import { ENEMIES } from '@/content/enemies';
 import { RULES } from '@/content/rules';
 import type { ActionId, ActionInfo, Choice, FightState, RunState, Side } from '@/engine';
 import { describeMove, getActions, getIntent } from '@/engine';
+import { CHARACTER_SPRITES } from '@/sprites/characters';
 
 const { run, fight } = defineProps<{
   run: RunState;
@@ -122,17 +123,48 @@ function act(action: ActionId): void {
 }
 
 .stage {
+  /* Everything in a fight except the two sprites. */
+  --other-height: calc(27.25rem + var(--ion-safe-area-top, 0px) + var(--ion-safe-area-bottom, 0px));
+  --other-width: 13.25rem;
+
+  /*
+   * One pixel of a sprite. It is the same for both fighters, so a boss is larger and not only finer.
+   * It grows with the free space, in whole steps that keep the pixels even.
+   */
+  --pixel: 0.1875rem;
+
   display: flex;
   flex: 1;
   flex-direction: column;
   margin-inline: -1rem;
 }
 
-/* The enemy stands against the wall, and the player is closer, on the floor. */
+/* Older Android versions can't round, and keep the fixed size. */
+@supports (width: round(down, 1px, 1px)) {
+  .stage {
+    --pixel: clamp(
+      0.125rem,
+      round(
+        down,
+        min(
+          (100dvh - var(--other-height)) / (32 + var(--enemy-columns)),
+          (100vw - var(--other-width)) / var(--enemy-columns)
+        ),
+        0.0625rem
+      ),
+      0.3125rem
+    );
+  }
+}
+
+/* Both stand on the same floor. It starts behind the enemy, and the player is closer. */
 .stage .enemy {
+  --floor: 2.25rem;
+
   flex: 1;
-  background: var(--wall);
-  border-bottom: 0.375rem solid var(--stone);
+  background:
+    linear-gradient(transparent 0 calc(100% - var(--floor)), #383160 0 calc(100% - var(--floor) + 0.375rem), #2a2446 0),
+    var(--bricks) var(--wall);
 }
 
 .stage .player {
@@ -256,6 +288,10 @@ function act(action: ActionId): void {
 
 /* Very small phones: everything stays visible without scrolling. */
 @media (max-height: 700px) {
+  .stage {
+    --other-height: calc(24.5rem + var(--ion-safe-area-top, 0px) + var(--ion-safe-area-bottom, 0px));
+  }
+
   .fight {
     gap: 0.5rem;
     margin-bottom: -0.5rem;

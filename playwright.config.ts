@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = 'http://localhost:5173';
+// The tests use the production build on their own port, so an open `npm run dev` can't affect them.
+const port = 5183;
+const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: './tests/app',
@@ -11,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'on-first-retry',
+    // A broken page fails quickly, instead of after the whole time of the test.
+    actionTimeout: 5_000,
   },
   projects: [
     {
@@ -20,9 +24,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev -- --port 5173 --strictPort',
+    command: `npx vite build && npx vite preview --port ${port} --strictPort`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });
