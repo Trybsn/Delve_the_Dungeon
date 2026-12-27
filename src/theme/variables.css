@@ -1,2 +1,197 @@
-/* For information on how to create your own theme, please refer to:
-http://ionicframework.com/docs/theming/ */
+/* Ionic theming: http://ionicframework.com/docs/theming/ */
+:root,
+:root.md {
+  /* The cellar */
+  --cellar: #211c38;
+  --wall: #2e2850;
+  --stone: #403868;
+  --stone-light: #6a5f9c;
+  --bone: #f3ead3;
+  --bone-dim: #beb3d1;
+
+  /* Torchlight marks what the player can do now. */
+  --torch: #ffb545;
+
+  /* Each action has one colour, which is also used for its effects. */
+  --attack: #e0525a;
+  --defend: #6ba6dc;
+  --rest: #7cc46a;
+  --special: #b58cf0;
+
+  /* Changes that help or hurt the player. The words always say which one it is, too. */
+  --good: #86d673;
+  --bad: #ff8d92;
+
+  --common: #beb3d1;
+  --uncommon: #6ba6dc;
+  --rare: #ffb545;
+
+  --notch: 0.25rem;
+
+  --ion-font-family: 'Chakra Petch', sans-serif;
+  /* For headings and names. It is too heavy for longer text. */
+  --display-font: 'Jersey 10', 'Chakra Petch', sans-serif;
+  --ion-background-color: var(--cellar);
+  --ion-background-color-rgb: 33, 28, 56;
+  --ion-text-color: var(--bone);
+  --ion-text-color-rgb: 243, 234, 211;
+  --ion-overlay-background-color: var(--wall);
+}
+
+body {
+  background: #151125;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/*
+ * All sizes are in rem, so the whole game grows with this one value. On a computer it follows the height
+ * of the window, so that everything fits at any size.
+ */
+@media (min-width: 700px) and (min-height: 704px) {
+  html {
+    font-size: clamp(16px, 2.2vh, 48px);
+  }
+}
+
+ion-app {
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
+ion-alert {
+  --min-width: 18rem;
+  --max-width: 22rem;
+}
+
+ion-alert .alert-title {
+  font-family: var(--display-font);
+  font-size: 1.75rem;
+  font-weight: 400;
+}
+
+ion-alert .alert-message {
+  font-size: 1rem;
+}
+
+ion-alert .alert-button {
+  min-height: 3rem;
+  font-size: 1rem;
+  text-transform: none;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+.display {
+  font-family: var(--display-font);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+h1 {
+  font-size: 2.25rem;
+}
+
+h2,
+.display {
+  font-size: 1.625rem;
+}
+
+.good {
+  color: var(--good);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+/* A stone tile with one pixel cut out of each corner. */
+.tile {
+  color: var(--bone);
+  background: var(--stone);
+  box-shadow:
+    inset 0 0.25rem 0 var(--stone-light),
+    inset 0 -0.25rem 0 rgb(0 0 0 / 30%);
+  clip-path: polygon(
+    0 var(--notch),
+    var(--notch) var(--notch),
+    var(--notch) 0,
+    calc(100% - var(--notch)) 0,
+    calc(100% - var(--notch)) var(--notch),
+    100% var(--notch),
+    100% calc(100% - var(--notch)),
+    calc(100% - var(--notch)) calc(100% - var(--notch)),
+    calc(100% - var(--notch)) 100%,
+    var(--notch) 100%,
+    var(--notch) calc(100% - var(--notch)),
+    0 calc(100% - var(--notch))
+  );
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+/* Inside the element, because tiles cut off everything outside them. */
+button:focus-visible {
+  outline: 0.1875rem solid var(--bone);
+  outline-offset: -0.3125rem;
+}
+
+ion-button {
+  --background: var(--torch);
+  --background-hover: #ffc873;
+  --background-activated: #e09a30;
+  --background-focused: #ffd99a;
+  --color: #2a1c08;
+  --border-radius: 0;
+  --box-shadow: inset 0 -0.25rem 0 rgb(0 0 0 / 25%);
+  min-height: 3.25rem;
+  margin: 0;
+  font-family: var(--display-font);
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+ion-button.quiet {
+  --background: var(--stone);
+  --background-hover: var(--stone-light);
+  --background-activated: var(--stone-light);
+  --background-focused: var(--stone-light);
+  --color: var(--bone);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: calc(1rem + var(--ion-safe-area-top, 0px)) 1rem calc(1rem + var(--ion-safe-area-bottom, 0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

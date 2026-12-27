@@ -115,11 +115,12 @@ export interface FloorDef {
 export interface UpgradeDef {
   name: string;
   rarity: Rarity;
-  description: string;
+  /** What the lasting effects do. Stat changes are described from their numbers. */
+  description?: string;
   /** How many times it can be owned. No value means no limit. */
   limit?: number;
-  /** The downside shown separately on the card. Only Risky upgrades have one. */
-  downside?: string;
+  /** Has a real downside, so it is never given without a choice. */
+  risky?: boolean;
   /** No longer offered once block is at its maximum. */
   mainlyBlock?: boolean;
   stats?: StatChange;

@@ -31,8 +31,8 @@ export interface ActionInfo {
   staminaCost: number;
   /** Damage the enemy would take, for Attack and Special. */
   damage?: number;
-  /** Damage the player would still take from the shown attack, for Defend. */
-  damageTaken?: number;
+  /** How much of the shown attack would be blocked, for Defend. */
+  blocked?: number;
   /** Stamina that would be restored, for Rest. */
   staminaGain?: number;
 }
@@ -101,7 +101,7 @@ export function getActions(run: RunState, fight: FightState): Record<ActionId, A
     defend: {
       action: 'defend',
       staminaCost: RULES.defendCost,
-      damageTaken: move.type === 'attack' ? enemyAttackDamage(fight, move.damage, character.block) : undefined,
+      blocked: move.type === 'attack' ? blockAttack(run, fight, move.damage).blocked : undefined,
       ...needsStamina(RULES.defendCost),
     },
     rest: {
@@ -158,6 +158,11 @@ function enemyAttackDamage(fight: FightState, moveDamage: number, block: number)
   const enraged = enemy.hp * 2 < enemy.maxHp ? (ENEMIES[fight.enemyId].enragedPercent ?? 0) : 0;
   const bonus = (fight.elite ? RULES.eliteDamagePercent : 0) + enraged;
   return Math.ceil(((moveDamage + enemy.strength) * (100 + bonus) * (100 - block)) / 10_000);
+}
+
+function blockAttack(run: RunState, fight: FightState, moveDamage: number): { blocked: number; taken: number } {
+  const taken = enemyAttackDamage(fight, moveDamage, run.character.block);
+  return { taken, blocked: enemyAttackDamage(fight, moveDamage, 0) - taken };
 }
 
 // --- Playing a turn ---
@@ -266,9 +271,9 @@ function enemyAttacks(
   events: GameEvent[],
 ): FightResult {
   const { player } = fight;
-  const shown = enemyAttackDamage(fight, move.damage, 0);
-  const taken = defending ? enemyAttackDamage(fight, move.damage, run.character.block) : shown;
-  const blocked = shown - taken;
+  const { taken, blocked } = defending
+    ? blockAttack(run, fight, move.damage)
+    : { taken: enemyAttackDamage(fight, move.damage, 0), blocked: 0 };
 
   const lost = damagePlayer(run, fight, taken, blocked, 'enemyAttack', events);
   if (run.character.hp === 0) return 'lost';

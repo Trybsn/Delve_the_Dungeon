@@ -1,29 +1,10 @@
-import { describeStats } from '../engine/describe';
 import type { Passives, Rarity, StatChange, UpgradeDef, UpgradeId } from '../engine/types';
 
 import { RULES } from './rules';
 
-/** An upgrade whose whole effect is a stat change, so its text can be written from the numbers. */
+/** An upgrade whose whole effect is a stat change. */
 function statUpgrade(name: string, rarity: Rarity, stats: StatChange, extra: Partial<UpgradeDef> = {}): UpgradeDef {
-  return { name, rarity, stats, description: describeStats(stats), ...extra };
-}
-
-/** A stat upgrade with a real downside, which is described separately. */
-function riskyUpgrade(
-  name: string,
-  rarity: Rarity,
-  benefit: StatChange,
-  cost: StatChange,
-  extra: Partial<UpgradeDef> = {},
-): UpgradeDef {
-  return {
-    name,
-    rarity,
-    stats: { ...benefit, ...cost },
-    description: describeStats(benefit),
-    downside: describeStats(cost),
-    ...extra,
-  };
+  return { name, rarity, stats, ...extra };
 }
 
 /** An upgrade with one lasting effect. The text receives the same number as the rules. */
@@ -131,6 +112,6 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     (value) => `Poison, Burn and Weaken last ${turns(value)} less on you`,
     1,
   ),
-  glassEdge: riskyUpgrade('Glass Edge', 'uncommon', { attack: 6 }, { maxHp: -10 }),
-  heavyArmour: riskyUpgrade('Heavy Armour', 'uncommon', { block: 12 }, { attack: -2 }, { mainlyBlock: true }),
+  glassEdge: statUpgrade('Glass Edge', 'uncommon', { attack: 6, maxHp: -10 }, { risky: true }),
+  heavyArmour: statUpgrade('Heavy Armour', 'uncommon', { block: 12, attack: -2 }, { risky: true, mainlyBlock: true }),
 };

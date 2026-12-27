@@ -1,0 +1,292 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+
+/** Starts a run with a fixed seed, so that every test run plays the same game. */
+async function startRun(page: Page, seed: number): Promise<void> {
+  await page.addInitScript((value) => {
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = value;
+        return array;
+      }
+      return original(array);
+    };
+  }, seed);
+  await page.goto('/menu');
+  await page.getByRole('button', { name: 'New run' }).click();
+  await page.getByRole('button', { name: 'Start as Knight' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose where to start' })).toBeVisible();
+}
+
+const ACTION_CLASSES = { Attack: 'attack', Defend: 'defend', Rest: 'rest', Retaliate: 'special' };
+const action = (page: Page, name: keyof typeof ACTION_CLASSES) =>
+  page.locator(`.actions button.${ACTION_CLASSES[name]}`);
+
+/** Plays one turn with a simple strategy. */
+async function playTurn(page: Page): Promise<void> {
+  const damage = Number(
+    (await page
+      .locator('.intent .amount')
+      .textContent({ timeout: 500 })
+      .catch(() => '0')) ?? 0,
+  );
+  const canUse = (name: keyof typeof ACTION_CLASSES) => action(page, name).isEnabled();
+  if (damage >= 7 && (await canUse('Defend'))) await action(page, 'Defend').click();
+  else if (await canUse('Attack')) await action(page, 'Attack').click();
+  else await action(page, 'Rest').click();
+}
+
+/** Which phase is shown once nothing is playing. */
+async function currentPhase(page: Page): Promise<string> {
+  // Rest is always available, so it is only disabled while a turn is playing.
+  const ready = page.locator('.action.rest:enabled, .map-phase, .event, .upgrade, .end');
+  await ready.first().waitFor();
+  const names = ['fight', 'map-phase', 'event', 'upgrade', 'end'];
+  for (const name of names) if ((await page.locator(`section.${name}`).count()) > 0) return name;
+  throw new Error('No phase is shown');
+}
+
+async function playPhase(page: Page, phase: string): Promise<void> {
+  if (phase === 'fight') {
+    await playTurn(page);
+    await page.locator('main.run').click({ position: { x: 4, y: 4 } }); // skips the animations
+  }
+  if (phase === 'map-phase') await page.locator('.room.open').first().click();
+  if (phase === 'event' || phase === 'upgrade') {
+    await page.locator('.card:enabled').last().click();
+    await page.locator('.confirm').click();
+  }
+}
+
+test('a whole floor can be played to the end', async ({ page }) => {
+  test.setTimeout(90_000);
+  // Without animations the numbers still change step by step, which is what players with this setting see.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startRun(page, 11);
+  const seen = new Set<string>();
+  for (let step = 0; step < 300; step++) {
+    const phase = await currentPhase(page);
+    seen.add(phase);
+    if (phase === 'end') break;
+    await playPhase(page, phase);
+  }
+  expect(seen).toEqual(new Set(['map-phase', 'fight', 'event', 'upgrade', 'end']));
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await expect(page).toHaveURL(/\/menu$/);
+  await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
+});
+
+test('a turn is played step by step, and a tap skips the rest of it', async ({ page }) => {
+  await startRun(page, 1);
+  await page.locator('.room.open').first().click();
+  await action(page, 'Attack').click();
+  expect(await action(page, 'Rest').isDisabled()).toBe(true);
+
+  // Tapping a locked button must also skip, but must not choose that action.
+  const box = (await action(page, 'Defend').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(action(page, 'Rest')).toBeEnabled({ timeout: 300 });
+  await expect(page.locator('.stamina')).toContainText('Stamina 2/3');
+});
+
+test('going back asks before leaving, and the run can be continued', async ({ page }) => {
+  await startRun(page, 1);
+  await page.locator('.room.open').first().click();
+  await action(page, 'Attack').click();
+  const alert = page.getByRole('alertdialog');
+
+  await page.goBack();
+  await alert.getByRole('button', { name: 'Stay' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page).toHaveURL(/\/run$/);
+  await expect(page.locator('section.fight')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await alert.getByRole('button', { name: 'Leave' }).click();
+  await expect(page).toHaveURL(/\/menu$/);
+
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('section.fight')).toBeVisible();
+  await expect(page.locator('.stamina')).toContainText('Stamina 2/3');
+});
+
+test('a run address without a run opens the menu', async ({ page }) => {
+  await page.goto('/run');
+  await expect(page).toHaveURL(/\/menu$/);
+});
+
+test('a fight fits on a small phone without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startRun(page, 1);
+  await page.locator('.room.open').first().click();
+  await expect(action(page, 'Retaliate')).toBeInViewport({ ratio: 1 });
+  for (const button of await page.locator('.actions button').all()) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  }
+});
+
+/** Replaces parts of the current fight, to test states that are rare in a normal game. */
+async function changeFight(page: Page, enemy: object, player: object = {}): Promise<void> {
+  await page.evaluate(
+    ([enemyChange, playerChange]) => {
+      const { __vue_app__: app } = document.querySelector('#app') as any;
+      const store = app.config.globalProperties.$pinia._s.get('run');
+      const run = JSON.parse(JSON.stringify(store.run));
+      run.phase.fight.enemyId = 'slimeKing';
+      Object.assign(run.phase.fight.enemy, { hp: 25, maxHp: 55, moveIndex: 2 }, enemyChange);
+      Object.assign(run.phase.fight.player, playerChange);
+      store.run = run;
+    },
+    [enemy, player],
+  );
+}
+
+test('a boss fight with many effects still fits on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startRun(page, 1);
+  await page.locator('.room.open').first().click();
+  await changeFight(page, { guard: 50 }, { stored: 12, weaken: 2, burn: { damage: 2, turns: 3 } });
+  await expect(page.getByText('Weakened 2')).toBeVisible();
+  await expect(action(page, 'Retaliate')).toBeInViewport({ ratio: 1 });
+});
+
+test('statuses and the intent are explained on tap and on hover, inside the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startRun(page, 1);
+  await page.locator('.room.open').first().click();
+  await changeFight(page, { guard: 50 }, { weaken: 2, burn: { damage: 2, turns: 3 } });
+  const tip = page.getByRole('tooltip');
+
+  for (const [name, text] of [
+    ['Guard 50%', '50% less damage'],
+    ['Enraged', 'below half HP'],
+    ['Weakened', '25% less damage for 2 more turns'],
+    ['Burn', '2 damage after your action each turn, for 3 more turns'],
+    ['Heavy Attack', 'Attacks you'],
+  ]) {
+    await page.getByRole('button', { name }).tap();
+    await expect(tip).toContainText(text);
+    const box = (await tip.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await page.locator('.fight .message').tap();
+    await expect(tip).toHaveCount(0);
+  }
+
+  // The enemy's texts end next to its sprite.
+  const sprite = (await page.locator('.enemy .body').boundingBox())!;
+  for (const part of ['h2', '.stat-bar', '.status:last-child']) {
+    const box = (await page.locator(`.enemy ${part}`).boundingBox())!;
+    expect(sprite.x - box.x - box.width).toBeLessThanOrEqual(24);
+  }
+  const alignment = await page.locator('.enemy h2').evaluate((element) => getComputedStyle(element).textAlign);
+  expect(alignment).toBe('end');
+
+  await page.getByRole('button', { name: 'Guard 50%' }).hover();
+  await expect(tip).toBeVisible();
+  await page.locator('.fight .message').hover();
+  await expect(tip).toHaveCount(0);
+});
+
+for (const [width, height] of [
+  [1920, 1080],
+  [1366, 720],
+  [412, 915],
+]) {
+  test(`a fight uses the space of a ${width}×${height} screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startRun(page, 1);
+    await page.locator('.room.open').first().click();
+    await expect(action(page, 'Retaliate')).toBeInViewport({ ratio: 1 });
+    const stage = (await page.locator('.stage').boundingBox())!;
+    const intent = (await page.locator('.intent').boundingBox())!;
+    const enemy = (await page.locator('.enemy .body').boundingBox())!;
+    // No large empty area above the enemy, and the game is not a thin column in a wide window.
+    expect(intent.y - stage.y).toBeLessThan(height * 0.12);
+    expect(stage.width / height).toBeGreaterThan(width > 700 ? 0.8 : 0.4);
+    // The intent is above the enemy, on the right.
+    expect(intent.y + intent.height).toBeLessThanOrEqual(enemy.y);
+    expect(Math.abs(intent.x + intent.width - (enemy.x + enemy.width))).toBeLessThan(2);
+  });
+}
+
+for (const [width, height] of [
+  [360, 640],
+  [412, 915],
+  [1920, 1080],
+]) {
+  test(`nothing in a fight moves when the numbers and statuses change (${width}×${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startRun(page, 1);
+    await page.locator('.room.open').first().click();
+    await changeFight(page, { hp: 55 });
+    const selector = '.portrait, .stage, .fighter, .fighter h2, .stat-bar, .stamina, .body, .message, .actions button';
+    const measure = () =>
+      page.locator(selector).evaluateAll((elements) =>
+        elements.map((element) => {
+          const { x, y, width: w, height: h } = element.getBoundingClientRect();
+          return [element.className, ...[x, y, w, h].map(Math.round)].join(' ').replace(/ \(.*\)/, '');
+        }),
+      );
+    // The fight name and the unavailable state are part of class names, so only positions are compared.
+    const positions = async () => (await measure()).map((text) => text.split(' ').slice(-4).join(' '));
+    const expected = await positions();
+    expect(expected).toHaveLength(16);
+
+    const states: [object, object][] = [
+      [
+        { hp: 5, guard: 50 },
+        { weaken: 2, burn: { damage: 2, turns: 3 }, stored: 30 },
+      ],
+      [
+        { hp: 55, moveIndex: 1, strength: 3 },
+        { stamina: 0, stored: 0, weaken: 0, burn: null },
+      ],
+      [
+        { hp: 55, moveIndex: 0 },
+        { stamina: 1, poison: { damage: 2, turns: 3 } },
+      ],
+    ];
+    for (const [enemy, player] of states) {
+      await changeFight(page, enemy, player);
+      await expect.poll(positions).toEqual(expected);
+    }
+
+    // Also after a real turn, with its message.
+    await action(page, 'Defend').click();
+    await expect(action(page, 'Rest')).toBeEnabled();
+    await expect.poll(positions).toEqual(expected);
+
+    const heights = new Set<number>();
+    for (const button of await page.locator('.actions button').all()) {
+      const box = (await button.boundingBox())!;
+      heights.add(Math.round(box.height));
+      expect(await button.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+    expect(heights.size).toBe(1);
+  });
+}
+
+test('the map stays in place when results and upgrades appear', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startRun(page, 1);
+  const before = await page.locator('.map').boundingBox();
+  await page.evaluate(() => {
+    const { __vue_app__: app } = document.querySelector('#app') as any;
+    const store = app.config.globalProperties.$pinia._s.get('run');
+    const upgrades = { might: 2, glassEdge: 1, fieldMedic: 1, balancedTraining: 1 };
+    store.run = { ...store.run, phase: { type: 'event', eventId: 'trainingDummy' }, upgrades };
+  });
+  await page.getByRole('button', { name: 'Study it' }).click();
+  await page.locator('.confirm').click();
+  await expect(page.locator('.result')).toContainText('+10 XP');
+  expect(await page.locator('.map').boundingBox()).toEqual(before);
+
+  await page.getByRole('button', { name: 'Glass Edge' }).tap();
+  await expect(page.getByRole('tooltip')).toContainText('+6 attack damage');
+  await page.getByRole('button', { name: 'Knight: show stats' }).tap();
+  await expect(page.getByRole('tooltip')).toHaveCount(1);
+  await expect(page.getByRole('tooltip')).toContainText('Block: 70%');
+  expect(await page.locator('.map').boundingBox()).toEqual(before);
+});

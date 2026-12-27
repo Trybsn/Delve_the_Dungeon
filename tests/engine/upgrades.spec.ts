@@ -5,8 +5,8 @@ import { fightOf, play, startFight } from './helpers';
 
 import { UPGRADES } from '@/content/upgrades';
 import type { FightState, RunState, UpgradeId } from '@/engine';
-import { createRun, getActions } from '@/engine';
-import { canOfferUpgrade, gainRandomUpgrade, gainUpgrade, rollOffer } from '@/engine/upgrades';
+import { createRun, getActions, getUpgradeInfo } from '@/engine';
+import { canOfferUpgrade, describeUpgrade, gainRandomUpgrade, gainUpgrade, rollOffer } from '@/engine/upgrades';
 
 const attackDamage = (setup: FightSetup) => {
   const run = startFight(setup);
@@ -170,7 +170,24 @@ describe('offers', () => {
       const target = createRun('knight', seed);
       gainRandomUpgrade(target, []);
       const [id] = Object.keys(target.upgrades) as UpgradeId[];
-      expect(UPGRADES[id].downside).toBeUndefined();
+      expect(UPGRADES[id].risky).toBeUndefined();
+    }
+  });
+});
+
+describe('descriptions', () => {
+  test('separate good and bad changes and show the values before and after', () => {
+    expect(getUpgradeInfo(createRun('knight', 1), 'heavyArmour').effects).toEqual([
+      { text: '−2 attack damage', tone: 'bad', change: '6 → 4' },
+      { text: '+12% block', tone: 'good', change: '70% → 82%' },
+    ]);
+  });
+
+  test('exist for every upgrade, and only Risky ones have a bad part', () => {
+    for (const id of Object.keys(UPGRADES) as UpgradeId[]) {
+      const parts = describeUpgrade(id);
+      expect(parts.length).toBeGreaterThan(0);
+      expect(parts.some(({ tone }) => tone === 'bad')).toBe(UPGRADES[id].risky ?? false);
     }
   });
 });

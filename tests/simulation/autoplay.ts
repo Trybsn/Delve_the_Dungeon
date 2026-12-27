@@ -31,8 +31,9 @@ function chooseNext(run: RunState): Choice {
     case 'fight':
       return { type: 'action', action: chooseAction(run, phase.fight) };
     case 'event': {
-      const choice = getEventChoices(run, phase.eventId).find(({ available, canKill }) => available && !canKill);
-      return { type: 'event', choiceId: choice!.id };
+      const available = getEventChoices(run, phase.eventId).filter((choice) => choice.available);
+      const safe = available.find(({ canKill }) => !canKill);
+      return { type: 'event', choiceId: (safe ?? available[0]).id };
     }
     case 'upgrade': {
       const preferred = UPGRADE_ORDER.find((id) => phase.options.includes(id));

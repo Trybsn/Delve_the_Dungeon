@@ -175,7 +175,7 @@ Upgrades have three rarities. Each of the 3 options in an offer rolls its rarity
 | Uncommon | 27% | Stronger effects and trade-offs |
 | Rare | 8% | Effects that change how the player fights |
 
-Rarity is shown with both a colour and a label. Upgrades marked **Risky** have a real downside, which is always shown on the card.
+Rarity is shown with both a colour and a label. Upgrades marked **Risky** have a real downside, which is always shown on the card in red. "Risky" is only a term in this document. The game doesn't show the word.
 
 Upgrades that have reached their limit are no longer offered. If a rarity has nothing left to offer, the option uses the next lower rarity, or a higher one if there is none **(call)**.
 
@@ -220,6 +220,7 @@ Upgrades that have reached their limit are no longer offered. If a rarity has no
 
 ### How stat changes work (call)
 
+- In the game, attack value is called "attack damage", and percentage points of block are written as "+5% block".
 - The **attack value** is the class stat. **Attack** is the action. Effects that say "Attack deals more damage" don't affect Specials.
 - Changes to max HP, attack value and block happen once, when the upgrade or relic is gained. Halving max HP therefore doesn't affect max HP gained later.
 - When max HP increases, current HP increases by the same amount. When max HP decreases, current HP only drops if it is above the new maximum.
@@ -282,9 +283,10 @@ If the player can't pay the HP for Restless Heart, Rest still works and leaves t
 
 ## 8. Events
 
-- Choices show their costs, rewards and chances before the player decides **(call)**.
+- Choices show their costs, rewards and chances before the player decides **(call)**. Good changes are green and bad ones are red.
 - A choice with a fixed HP cost is unavailable if it would reduce HP to 0 **(call)**.
 - HP lost through a failed gamble can kill the player and end the run. The choice shows a warning when this is possible.
+- Only some events can be left without choosing anything: Blood Altar, Gambler and Trapped Chest. The others force a decision, but at least one of their choices is always available.
 - The same event can appear more than once in a run.
 - Upgrades gained from events use the same rarities as level-ups.
 - XP from events can cause a level-up.
@@ -296,8 +298,8 @@ If the player can't pay the HP for Restless Heart, Rest still works and leaves t
 | Gambler | **Small bet:** 50% gain 15 XP, 50% lose 8 HP<br>**Big bet:** 50% gain +5 attack, 50% lose 20 HP<br>**Leave** |
 | Trapped Chest | **Force it open:** 60% gain a random upgrade, 40% lose 12 HP<br>**Disarm it:** lose 5 HP, +6 max HP<br>**Leave** |
 | Old Master | **Learn a technique:** lose 8 max HP, gain a random change to your Special<br>**Spar:** gain 10 XP |
-| Wounded Traveller | **Help:** lose 8 HP, gain 20 XP<br>**Take their supplies:** heal 15 HP<br>**Walk on** |
-| Cursed Idol | **Take it:** +4 attack, −10 max HP<br>**Smash it:** 50% gain 15 XP, 50% lose 10 HP<br>**Leave** |
+| Wounded Traveller | **Help:** lose 10 HP, gain a random upgrade<br>**Take their supplies:** +5 max HP, heal 15 HP |
+| Cursed Idol | **Take it:** +4 attack, −10 max HP<br>**Smash it:** 50% gain 15 XP, 50% lose 10 HP |
 | Training Dummy | **Practise strikes:** +1 attack<br>**Practise guarding:** +4 percentage points of block<br>**Study it:** gain 10 XP |
 
 If the player already has every change for their Special, the Old Master only offers Spar.

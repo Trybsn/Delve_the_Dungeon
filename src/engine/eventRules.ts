@@ -1,6 +1,7 @@
 import { EVENTS } from '../content/events';
 
 import { canChangeStats, changeStats, healCharacter } from './character';
+import type { TextPart } from './describe';
 import { describeEventChoice } from './describe';
 import { pickWeighted } from './rng';
 import type { EventChoiceDef, EventEffect, EventId, GameEvent, RunState } from './types';
@@ -10,7 +11,7 @@ export interface EventChoiceInfo {
   id: string;
   name: string;
   /** One line for each possible outcome. */
-  description: string[];
+  description: TextPart[][];
   available: boolean;
   reason?: string;
   /** A failed gamble would end the run. */

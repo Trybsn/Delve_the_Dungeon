@@ -21,14 +21,21 @@ describe('certain choices', () => {
     ['bloodAltar', 'small', { hp: 12, attack: 8 }],
     ['bloodAltar', 'leave', { hp: 20, attack: 6 }],
     ['trappedChest', 'disarm', { hp: 21, maxHp: 56 }],
-    ['woundedTraveller', 'supplies', { hp: 35 }],
-    ['woundedTraveller', 'help', { hp: 50, level: 2, xp: 0 }], // the level-up heals
+    ['woundedTraveller', 'supplies', { hp: 40, maxHp: 55 }], // max HP also raises HP
     ['cursedIdol', 'take', { hp: 20, maxHp: 40, attack: 10 }],
     ['trainingDummy', 'strikes', { attack: 7 }],
     ['trainingDummy', 'guarding', { block: 74 }],
     ['trainingDummy', 'study', { xp: 10 }],
   ])('%s: %s', (eventId, choiceId, expected) => {
     expect(choose(atEvent(eventId, { hp: 20 }), choiceId).character).toMatchObject(expected);
+  });
+
+  test('helping the traveller costs HP for a random upgrade, without XP', () => {
+    const run = choose(atEvent('woundedTraveller', { hp: 40 }), 'help');
+    expect(Object.values(run.upgrades)).toEqual([1]);
+    expect(run.character).toMatchObject({ level: 1, xp: 0 });
+    expect(run.character.hp).toBeLessThan(40);
+    expect(info(atEvent('woundedTraveller', { hp: 10 }), 'woundedTraveller', 'help').available).toBe(false);
   });
 
   test('the large offering lets the player choose an upgrade without healing', () => {
@@ -76,17 +83,30 @@ describe('unavailable choices', () => {
     expect(info(atEvent('cursedIdol', { hp: 15, maxHp: 19 }), 'cursedIdol', 'take').available).toBe(false);
   });
 
-  test('every event always has a choice that can be taken', () => {
+  test('the player can never get stuck in an event, not even the weakest character', () => {
     for (const eventId of Object.keys(EVENTS) as EventId[]) {
       const run = atEvent(eventId, { hp: 1, maxHp: 10, attack: 1 });
-      expect(getEventChoices(run, eventId).some((choice) => choice.available && !choice.canKill)).toBe(true);
+      expect(getEventChoices(run, eventId).some((choice) => choice.available)).toBe(true);
     }
+  });
+
+  test('some events cannot be left without choosing something', () => {
+    const canLeave = (id: EventId) => EVENTS[id].choices.some((choice) => choice.id === 'leave');
+    expect((Object.keys(EVENTS) as EventId[]).filter(canLeave)).toEqual(['bloodAltar', 'gambler', 'trappedChest']);
   });
 });
 
-test('descriptions show costs, rewards and chances', () => {
+test('descriptions show costs, rewards and chances, and which of them are good', () => {
   const run = atEvent('gambler');
-  expect(info(run, 'gambler', 'small').description).toEqual(['50%: gain 15 XP', '50%: lose 8 HP']);
-  expect(info(run, 'bloodAltar', 'small').description).toEqual(['Lose 8 HP, +2 attack value']);
-  expect(info(run, 'bloodAltar', 'leave').description).toEqual(['Nothing happens']);
+  expect(info(run, 'gambler', 'small').description).toEqual([
+    [{ text: '50%: gain 15 XP', tone: 'good' }],
+    [{ text: '50%: lose 8 HP', tone: 'bad' }],
+  ]);
+  expect(info(run, 'cursedIdol', 'take').description).toEqual([
+    [
+      { text: '−10 max HP', tone: 'bad' },
+      { text: '+4 attack damage', tone: 'good' },
+    ],
+  ]);
+  expect(info(run, 'bloodAltar', 'leave').description).toEqual([[{ text: 'Nothing happens', tone: 'neutral' }]]);
 });

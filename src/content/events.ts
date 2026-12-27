@@ -63,18 +63,16 @@ export const EVENTS: Record<EventId, EventDef> = {
     name: 'Wounded Traveller',
     text: 'Someone leans against the wall, holding their side. Their pack lies open.',
     choices: [
-      certain('help', 'Help', { type: 'loseHp', amount: 8 }, { type: 'gainXp', amount: 20 }),
-      certain('supplies', 'Take their supplies', { type: 'heal', amount: 15 }),
-      certain('leave', 'Walk on'),
+      certain('help', 'Help', { type: 'loseHp', amount: 10 }, { type: 'randomUpgrade' }),
+      certain('supplies', 'Take their supplies', { type: 'stats', change: { maxHp: 5 } }, { type: 'heal', amount: 15 }),
     ],
   },
   cursedIdol: {
     name: 'Cursed Idol',
-    text: 'A small golden idol watches you with empty eyes.',
+    text: 'A small golden idol watches you with empty eyes. The door has locked behind you.',
     choices: [
       certain('take', 'Take it', { type: 'stats', change: { attack: 4, maxHp: -10 } }),
       gamble('smash', 'Smash it', 50, { type: 'gainXp', amount: 15 }, { type: 'loseHp', amount: 10 }),
-      certain('leave', 'Leave'),
     ],
   },
   trainingDummy: {

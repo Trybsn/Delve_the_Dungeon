@@ -5,4 +5,8 @@ export { getEventChoices } from './eventRules';
 export type { EventChoiceInfo } from './eventRules';
 export { getReachableChambers } from './map';
 export { applyChoice, createRun, RUN_VERSION } from './run';
+export type { TextPart } from './describe';
+export { describeMove, describeStats } from './describe';
+export { describeUpgrade, getUpgradeInfo } from './upgrades';
+export type { UpgradeInfo } from './upgrades';
 export type * from './types';

@@ -14,6 +14,6 @@ export default defineConfig({
   test: {
     // The engine runs without a browser. Browser tests are in tests/app and use Playwright.
     environment: 'node',
-    include: ['tests/engine/**/*.spec.ts', 'tests/simulation/**/*.spec.ts'],
+    include: ['tests/engine/**/*.spec.ts', 'tests/store/**/*.spec.ts', 'tests/simulation/**/*.spec.ts'],
   },
 });

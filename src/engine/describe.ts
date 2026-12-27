@@ -1,41 +1,81 @@
-import type { EventChoiceDef, EventEffect, StatChange } from './types';
+import type { EnemyMove, EventChoiceDef, EventEffect, StatChange } from './types';
 
 /** Texts written from the same numbers the rules use, so they can't become outdated. */
 
-const signed = (value: number) => (value < 0 ? `−${-value}` : `+${value}`);
-
-export function describeStats(change: StatChange): string {
-  const parts: string[] = [];
-  if (change.maxHp) parts.push(`${signed(change.maxHp)} max HP`);
-  if (change.attack) parts.push(`${signed(change.attack)} attack value`);
-  if (change.block) parts.push(`${signed(change.block)} percentage points of block`);
-  if (change.maxStamina) parts.push(`${signed(change.maxStamina)} max stamina`);
-  return parts.join(', ');
+/** A piece of text, and whether it is good or bad for the player. */
+export interface TextPart {
+  text: string;
+  tone: 'good' | 'bad' | 'neutral';
 }
 
-function describeEffect(effect: EventEffect): string {
+const STAT_TEXTS: Record<keyof StatChange, (amount: string) => string> = {
+  maxHp: (amount) => `${amount} max HP`,
+  attack: (amount) => `${amount} attack damage`,
+  block: (amount) => `${amount}% block`,
+  maxStamina: (amount) => `${amount} max stamina`,
+};
+
+export const STATS = Object.keys(STAT_TEXTS) as (keyof StatChange)[];
+
+export function describeStat(stat: keyof StatChange, amount: number): TextPart {
+  const signed = amount < 0 ? `−${-amount}` : `+${amount}`;
+  return { text: STAT_TEXTS[stat](signed), tone: amount < 0 ? 'bad' : 'good' };
+}
+
+export function describeStats(change: StatChange): TextPart[] {
+  return STATS.filter((stat) => change[stat]).map((stat) => describeStat(stat, change[stat] ?? 0));
+}
+
+function describeEffect(effect: EventEffect): TextPart[] {
   switch (effect.type) {
     case 'heal':
-      return `heal ${effect.amount} HP`;
+      return [{ text: `heal ${effect.amount} HP`, tone: 'good' }];
     case 'healPercent':
-      return `heal ${effect.percent}% of max HP`;
+      return [{ text: `heal ${effect.percent}% of max HP`, tone: 'good' }];
     case 'loseHp':
-      return `lose ${effect.amount} HP`;
+      return [{ text: `lose ${effect.amount} HP`, tone: 'bad' }];
     case 'gainXp':
-      return `gain ${effect.amount} XP`;
+      return [{ text: `gain ${effect.amount} XP`, tone: 'good' }];
     case 'stats':
       return describeStats(effect.change);
     case 'chooseUpgrade':
-      return 'choose an upgrade';
+      return [{ text: 'choose an upgrade', tone: 'good' }];
     case 'randomUpgrade':
-      return 'gain a random upgrade';
+      return [{ text: 'gain a random upgrade', tone: 'good' }];
   }
 }
 
-/** One line for each possible outcome, with its chance if the result isn't certain. */
-export function describeEventChoice(choice: EventChoiceDef): string[] {
+const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+/** One line for each possible outcome, starting with its chance if the result isn't certain. */
+export function describeEventChoice(choice: EventChoiceDef): TextPart[][] {
   return choice.outcomes.map(({ chance, effects }) => {
-    const text = effects.length > 0 ? effects.map(describeEffect).join(', ') : 'nothing happens';
-    return chance === 100 ? text[0].toUpperCase() + text.slice(1) : `${chance}%: ${text}`;
+    const parts: TextPart[] =
+      effects.length > 0 ? effects.flatMap(describeEffect) : [{ text: 'nothing happens', tone: 'neutral' }];
+    const [first, ...rest] = parts;
+    const text = chance === 100 ? capitalize(first.text) : `${chance}%: ${first.text}`;
+    return [{ ...first, text }, ...rest];
   });
+}
+
+/** Explains an enemy's move, without repeating its name. Only attacks show exact numbers before they happen. */
+export function describeMove(move: EnemyMove): string {
+  switch (move.type) {
+    case 'attack':
+      return move.drainPercent
+        ? `Attacks you and heals for ${move.drainPercent}% of the damage you take.`
+        : 'Attacks you.';
+    case 'guard':
+      return 'Takes less damage during your next turn.';
+    case 'weaken':
+      return 'Your Attack and Special deal less damage for a few turns.';
+    case 'drainStamina':
+      return 'Takes away some of your stamina.';
+    case 'strength':
+      return 'Makes all its later attacks stronger.';
+    case 'heal':
+      return 'Restores some of its HP.';
+    case 'charge':
+      return 'Prepares a big attack for its next turn.';
+  }
 }
