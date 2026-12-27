@@ -1,0 +1,351 @@
+# Gameplay design
+
+A short roguelike with turn-based combat, played in portrait on a phone or in a browser. The player picks a class, chooses a path through three floors, and fights a boss at the end of each one. A full run should take about 20–30 minutes.
+
+The rules here are agreed. All numbers are untested starting values, to be tuned through simulation and playtesting. Items marked **(call)** are details filled in while writing this document, and can be changed freely.
+
+## 1. A run
+
+1. Choose a class: Knight, Mage or Rogue.
+2. On each floor, choose a path through 5 rows of chambers. Each chamber is a fight or an event.
+3. Beat the floor's boss. This heals the player to full HP and gives a boss reward.
+4. Beat the third boss, the Dragon, to win the run.
+
+If HP reaches 0, the run is over. There are no permanent unlocks between runs.
+
+## 2. Combat
+
+Every fight is the player against one enemy.
+
+### Turn order
+
+1. The enemy's intent is shown.
+2. The player chooses an action, and it takes effect.
+3. Burn deals its damage.
+4. If the enemy is still alive, it performs the action it showed.
+5. Poison deals its damage.
+6. The next intent is shown.
+
+The fight ends as soon as either side reaches 0 HP. When both sides have Burn or Poison, the enemy takes its damage first, so the player wins if both would die **(call)**.
+
+### Player actions
+
+| Action | Stamina | Effect |
+|---|---|---|
+| Attack | −1 | Deals the player's attack value as damage |
+| Defend | −1 | Reduces the damage of the enemy's action this turn by the player's block % |
+| Rest | +2 | Restores stamina, up to the maximum. Gives no protection |
+| Special | Depends on class | See [Classes](#3-classes) |
+
+- Maximum stamina is 3. Every fight starts at full stamina.
+- At 0 stamina, only Rest and Specials that cost no stamina can be used.
+- Unavailable actions are greyed out and show the reason.
+
+The main decision is when to be greedy with an extra attack, and when to rest early so there is stamina left to defend against a big hit.
+
+### Enemy intent
+
+- Attacks show an icon and the exact damage before blocking, for example `⚔ 12`.
+- Other moves show an icon for their type (guard, buff, debuff, charging, healing) without exact numbers.
+- An attack with an extra effect, such as a poisonous bite, counts as an attack.
+- If something changes the damage of a shown attack, the number updates immediately **(call)**.
+
+### Enemy guard
+
+The enemy acts second, so its guard protects it during the player's **next** action. Guard reduces the damage of that action by a value that depends on the enemy (never less than half, see [Enemies](#5-enemies)), then ends, whatever the action was. A guard intent therefore means "attack now, because next turn it is protected".
+
+### Status effects
+
+| Status | Effect |
+|---|---|
+| Poison | Deals damage each turn, after the enemy's action |
+| Burn | Deals damage each turn, after the player's action and before the enemy's |
+| Weaken | The player's Attacks and Specials deal 25% less damage for a number of their actions |
+| Strength | Adds a fixed amount to every enemy attack until the fight ends. It stacks |
+
+Poison and Burn cannot be blocked. A duration of 3 turns means the damage happens 3 times. Applying Poison, Burn or Weaken again resets its duration and does not stack **(call)**. Weaken counts every player action, including Rest and Defend **(call)**.
+
+### Damage rounding (call)
+
+- Damage dealt by the player: fixed bonuses are added first, then all percentage bonuses are added together and applied, then Weaken and guard. The result is rounded to the nearest whole number.
+- Damage taken by the player: Strength and percentage increases are applied first, then block. The result is rounded up, and the blocked amount is the rest. Fixed reductions such as Iron Skin come last.
+- The damage shown in an intent is also rounded up. The blocked amount is the shown damage minus the damage taken.
+- Percentage bonuses to enemy damage, such as Elite and the Slime King's, are added together.
+- Healing from Drain Bite is rounded down. Healing by a percentage of max HP and Elite HP are rounded to the nearest whole number.
+
+## 3. Classes
+
+| Class | HP | Attack | Block | Special |
+|---|---|---|---|---|
+| Knight | 50 | 6 | 70% | Retaliate |
+| Mage | 32 | 9 | 50% | Arcane Blast |
+| Rogue | 40 | 7 | 60% | Backstab |
+
+### Knight: Retaliate
+
+- **Requirement:** at least 1 stored damage. Costs no stamina.
+- Damage blocked with Defend is stored, up to 30.
+- Retaliate deals all stored damage to the enemy and empties the store.
+- **Play style:** block the biggest hits, then return them.
+
+### Mage: Arcane Blast
+
+- **Requirement:** at least 3 charges. Costs no stamina.
+- Each Attack adds 1 charge, up to 5.
+- Arcane Blast uses all charges and deals attack × charges: 3× at 3, 4× at 4, 5× at 5.
+- **Play style:** decide whether to release now or survive long enough for more.
+
+### Rogue: Backstab
+
+- **Requirement:** the enemy's current intent is not an attack. Costs 1 stamina.
+- Deals 2.5× attack and ignores guard.
+- **Play style:** keep stamina ready for openings.
+
+Stored damage and charges reset to 0 at the start of each fight.
+
+## 4. Map
+
+- Each floor has 5 rows with 2–3 chambers each, followed by the boss.
+- Paths connect each chamber to one or more chambers in the next row. The player can only move forward along these paths.
+- All chamber types on the floor are visible from the start: fight, Elite fight or event.
+- The first row contains only regular fights.
+- Every other chamber is rolled separately: 50% regular fight, 35% event, 15% Elite. Elites only appear from the third row onwards **(call)**.
+- There is no guaranteed number of fights or events on a path. One path can be almost all fights and another almost all events. Paths with few fights are safer but give less XP before the boss.
+- Each floor has at least one Elite, and at least one path that avoids Elites **(call)**.
+- The map is generated randomly for each run.
+
+## 5. Enemies
+
+Each enemy repeats its pattern from left to right, then starts again. Every enemy has at least one non-attack move, so the Rogue always gets openings. The percentage after Guard is how much it reduces the damage of the player's next action **(call)**.
+
+### Floor 1
+
+| Enemy | HP | Pattern |
+|---|---|---|
+| Slime | 20 | Attack 6 → Attack 6 → Guard 50% |
+| Bat | 16 | Drain Bite 5 → Drain Bite 5 → Screech (Weaken, 2 turns) |
+| Goblin | 18 | Attack 5 → Steal 1 stamina → Heavy Attack 9 |
+
+Drain Bite heals the Bat for half of the damage the player actually takes.
+
+### Floor 2
+
+| Enemy | HP | Pattern |
+|---|---|---|
+| Skeleton | 32 | Guard 60% → Heavy Attack 14 → Attack 8 |
+| Spider | 26 | Venom Bite 5 (Poison: 2 damage, 3 turns) → Attack 8 → Web (removes 1 stamina) |
+| Cultist | 28 | Ritual (+3 Strength) → Attack 6 → Attack 6 |
+
+### Floor 3
+
+| Enemy | HP | Pattern |
+|---|---|---|
+| Golem | 55 | Attack 10 → Charge up → Smash 26 → Guard 75% |
+| Wraith | 42 | Drain 2 stamina → Attack 13 → Attack 13 |
+| Dark Knight | 48 | Guard 65% → Attack 12 → Battle Cry (+3 Strength) → Heavy Attack 18 |
+
+### Bosses
+
+| Floor | Boss | HP | Pattern |
+|---|---|---|---|
+| 1 | Slime King | 55 | Attack 7 → Guard 50% → Heavy Attack 12 |
+| 2 | Necromancer | 95 | Curse (Weaken, 3 turns) → Attack 12 → Attack 12 → Heal 10 |
+| 3 | Dragon | 110 | Claw 11 → Ember Breath 5 (Burn: 2 damage, 3 turns) → Inhale → Fire Breath 26 → Guard 60% |
+
+The Slime King deals 50% more damage while below half HP.
+
+### Elites
+
+An Elite is a regular enemy from the same floor with 40% more HP and 25% more attack damage. It gives double XP and is clearly marked.
+
+## 6. HP, XP and levels
+
+- HP carries over between chambers. The player heals only by levelling up, by finishing a floor, or through certain events, upgrades and rewards.
+- A regular enemy gives 10 XP and an Elite gives 20 XP. Bosses give a boss reward instead of XP **(call)**.
+- Every 20 XP is a level, and leftover XP carries over **(call)**. This means about one level every two regular fights.
+- A level-up heals to full HP and offers 3 different random upgrades, of which the player picks 1. If several levels are gained at once, they are resolved one after another.
+
+### Upgrades
+
+Upgrades have three rarities. Each of the 3 options in an offer rolls its rarity separately, and an offer never contains the same upgrade twice.
+
+| Rarity | Chance per option | What it contains |
+|---|---|---|
+| Common | 65% | Basic stat increases and small bonuses |
+| Uncommon | 27% | Stronger effects and trade-offs |
+| Rare | 8% | Effects that change how the player fights |
+
+Rarity is shown with both a colour and a label. Upgrades marked **Risky** have a real downside, which is always shown on the card.
+
+Upgrades that have reached their limit are no longer offered. If a rarity has nothing left to offer, the option uses the next lower rarity, or a higher one if there is none **(call)**.
+
+**Common**
+
+| Upgrade | Effect | Limit |
+|---|---|---|
+| Vitality | +12 max HP | None |
+| Might | +3 attack value | None |
+| Fortify | +5 percentage points of block | Until 90% block |
+| Balanced Training | +6 max HP, +1 attack value, +2 percentage points of block | None |
+| Field Medic | Heal 5 HP after winning a fight | None |
+| First Strike | The first Attack of each fight deals 6 more damage | None |
+| Focused Strike | An Attack made right after Rest deals 4 more damage | None |
+
+**Uncommon**
+
+| Upgrade | Effect | Limit |
+|---|---|---|
+| Mastery | Special deals 20% more damage | None |
+| Thorns | Defending against an attack deals 4 damage back | None |
+| Quick Start | The first Attack of each fight costs no stamina | 1 |
+| Deep Breath | Rest restores 1 more stamina | 1 |
+| Adrenaline | The first time HP falls below 30% in a fight, stamina is fully restored | 1 |
+| Finisher | Attack deals 30% more damage to enemies below 30% HP | 1 |
+| Guard Breaker | Enemy guard is only half as effective against you | 1 |
+| Clear Mind | Poison, Burn and Weaken last 1 turn less on you | 1 |
+| Glass Edge (**Risky**) | +6 attack value, −10 max HP | None |
+| Heavy Armour (**Risky**) | +12 percentage points of block, −2 attack value | Until 90% block |
+
+**Rare**
+
+| Upgrade | Effect | Limit |
+|---|---|---|
+| Endurance | +1 max stamina | 2 |
+| Leech | Attack heals 2 HP when it deals damage | 2 |
+| Last Stand | Attack and Special deal 50% more damage while you are below 40% HP | 1 |
+| Second Wind | The first time HP falls below 30% in a fight, heal 10 HP | 1 |
+| Head Start | Start each fight with your Special partly ready: the Knight has 10 stored damage, the Mage has 2 charges, and the Rogue's first Backstab ignores the intent requirement | 1 |
+| Blood Price (**Risky**) | You can Attack or Defend without enough stamina, paying 4 HP for each missing point | 1 |
+| Blood Pact (**Risky**) | +2 max stamina, −25% max HP | 1 |
+
+### How stat changes work (call)
+
+- The **attack value** is the class stat. **Attack** is the action. Effects that say "Attack deals more damage" don't affect Specials.
+- Changes to max HP, attack value and block happen once, when the upgrade or relic is gained. Halving max HP therefore doesn't affect max HP gained later.
+- When max HP increases, current HP increases by the same amount. When max HP decreases, current HP only drops if it is above the new maximum.
+- Max HP can't go below 10, attack value below 1, or max stamina below 2. A choice that would do so is unavailable.
+- Block can't go above 90%, and anything over the limit is lost. The Aegis relic is the only exception.
+- At the limit, rewards whose main benefit is block (Fortify, Heavy Armour and Lead Boots) are no longer offered.
+- Healing never goes above max HP. HP paid as a cost in combat can't reduce HP to 0; the action is unavailable instead.
+- Upgrades given at random, without a choice, are never Risky ones.
+
+## 7. Boss rewards
+
+After the first and second bosses, the player is healed to full and then chooses 1 of 2 rewards: a change to their Special, or a relic. Both are picked at random from those the player doesn't have. If the player already has every change for their class, two relics are offered instead, at most one of them Risky **(call)**.
+
+### Special changes
+
+| Class | Change | Effect |
+|---|---|---|
+| Knight | Blood Shield | Retaliate heals for 25% of the damage it deals |
+| Knight | Grudge | The store holds up to 60, and Retaliate keeps half of the stored damage |
+| Knight | Bulwark | Using Retaliate also blocks the enemy's action that turn, as if you had used Defend, but the blocked damage isn't stored |
+| Knight | Martyr (**Risky**) | All damage you take from attacks is also stored, but Defend blocks 15 percentage points less |
+| Mage | Residual Mana | Arcane Blast leaves 1 charge behind |
+| Mage | Frozen Blast | Arcane Blast with 5 charges also cancels the enemy's action that turn |
+| Mage | Focus | Rest also adds 1 charge |
+| Mage | Blood Magic (**Risky**) | Arcane Blast can be used with fewer than 3 charges. Each missing charge costs 5 HP and counts as a charge |
+| Rogue | Shadow Step | Backstab restores 1 stamina instead of costing 1 |
+| Rogue | Poisoned Blade | Backstab also applies Poison (4 damage, 3 turns) |
+| Rogue | Exposed Weakness | After a Backstab, your next Attack in that fight deals double damage |
+| Rogue | Opportunist (**Risky**) | Backstab can also be used against attack intents, but then deals 1.5× attack and the enemy's attack deals 25% more damage that turn |
+
+With Grudge, Retaliate still deals the full stored amount. A cancelled enemy action is skipped, and the enemy continues with the next move in its pattern.
+
+### Relics
+
+A relic can be owned only once. Risky relics are stronger than the others but always take something away.
+
+| Relic | Effect |
+|---|---|
+| Giant's Belt | +25 max HP |
+| War Banner | +6 attack value |
+| Iron Skin | Take 2 less damage from every hit, after blocking |
+| Endless Flask | Rest restores all stamina |
+| Phoenix Feather | Once per run, return with 30% HP instead of dying |
+| Runed Focus | Special deals 40% more damage |
+| Frozen Hourglass | The enemy's first action in each fight is cancelled |
+
+| Risky relic | Benefit | Downside |
+|---|---|---|
+| Vampire Fang | Attack and Special heal for 35% of the damage they deal | Max HP is halved |
+| Executioner's Axe | Attack deals double damage | Attack costs 2 stamina |
+| Berserker Mask | +10 attack value | Block is halved |
+| Glass Crown | Special deals double damage | Enemy attacks deal 25% more damage to you |
+| Restless Heart | +2 max stamina | Each Rest costs 2 HP |
+| Lead Boots | +15 percentage points of block | −1 max stamina |
+| Demon Contract | +8 attack value and +15 max HP | Level-ups no longer heal you |
+| Monkey's Paw | Immediately gain 3 random upgrades | −30% max HP |
+| Aegis (Knight only) | Block is set to 100%, ignoring the 90% limit | Defend costs 2 stamina |
+
+If the player can't pay the HP for Restless Heart, Rest still works and leaves them at 1 HP, so they can always act.
+
+## 8. Events
+
+- Choices show their costs, rewards and chances before the player decides **(call)**.
+- A choice with a fixed HP cost is unavailable if it would reduce HP to 0 **(call)**.
+- HP lost through a failed gamble can kill the player and end the run. The choice shows a warning when this is possible.
+- The same event can appear more than once in a run.
+- Upgrades gained from events use the same rarities as level-ups.
+- XP from events can cause a level-up.
+
+| Event | Choices |
+|---|---|
+| Healing Fountain | **Drink:** heal 40% of max HP<br>**Bathe:** +5 max HP |
+| Blood Altar | **Small offering:** lose 8 HP, +2 attack<br>**Large offering:** lose 16 HP, choose 1 of 3 upgrades<br>**Leave** |
+| Gambler | **Small bet:** 50% gain 15 XP, 50% lose 8 HP<br>**Big bet:** 50% gain +5 attack, 50% lose 20 HP<br>**Leave** |
+| Trapped Chest | **Force it open:** 60% gain a random upgrade, 40% lose 12 HP<br>**Disarm it:** lose 5 HP, +6 max HP<br>**Leave** |
+| Old Master | **Learn a technique:** lose 8 max HP, gain a random change to your Special<br>**Spar:** gain 10 XP |
+| Wounded Traveller | **Help:** lose 8 HP, gain 20 XP<br>**Take their supplies:** heal 15 HP<br>**Walk on** |
+| Cursed Idol | **Take it:** +4 attack, −10 max HP<br>**Smash it:** 50% gain 15 XP, 50% lose 10 HP<br>**Leave** |
+| Training Dummy | **Practise strikes:** +1 attack<br>**Practise guarding:** +4 percentage points of block<br>**Study it:** gain 10 XP |
+
+If the player already has every change for their Special, the Old Master only offers Spar.
+
+## 9. Saving and results
+
+- The run is saved after every chamber and every reward choice, and can be continued after closing the app.
+- Closing the app during a fight restarts that fight from the beginning **(call)**.
+- There is one saved run at a time. Starting a new run replaces it, after a confirmation **(call)**.
+- The game keeps the player's best results: wins and furthest chamber reached for each class.
+- Everything is stored on the device, and the game works offline.
+
+## 10. Screens
+
+1. **Main menu:** continue, new run, best results
+2. **Class selection:** the three classes with stats and Special
+3. **Map:** current floor, available paths, HP, level and XP
+4. **Combat**
+5. **Event**
+6. **Level-up:** three upgrades with their rarity
+7. **Boss reward:** two rewards
+8. **End of run:** victory or defeat, with a short summary
+
+Combat layout sketch:
+
+```text
++------------------------------+
+| Floor 1            Lv 2      |
+|                              |
+|            ⚔ 12              |
+|          [ENEMY]             |
+|      HP ██████░░ 14/20       |
+|                              |
+|   [PLAYER]                   |
+|   HP ███████░ 41/50          |
+|   Stamina ● ● ○              |
+|   Stored damage 12/30        |
+|                              |
+|  [ Attack ]    [ Defend ]    |
+|  [  Rest  ]    [ Special ]   |
++------------------------------+
+```
+
+The visual style is simple pixel art: small sprites, a limited colour palette, and basic animation such as shaking on a hit and floating damage numbers. Game text is in English **(call)**.
+
+## 11. Not included
+
+- Permanent unlocks or upgrades between runs
+- Fights against several enemies at once
+- Gold, shops, or an inventory of usable items
+- Accounts, online features or multiplayer

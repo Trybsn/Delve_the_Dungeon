@@ -1,0 +1,36 @@
+import type { ActionId, Character, EnemyId, FightState, GameEvent, RunState, UpgradeId } from '@/engine';
+import { applyChoice, createRun } from '@/engine';
+import { createFight } from '@/engine/combat';
+
+export interface FightSetup {
+  enemy?: EnemyId;
+  elite?: boolean;
+  character?: Partial<Character>;
+  upgrades?: Partial<Record<UpgradeId, number>>;
+  enemyState?: Partial<FightState['enemy']>;
+  playerState?: Partial<FightState['player']>;
+}
+
+/** A Knight at the start of a fight, with any part of the state replaced. */
+export function startFight(setup: FightSetup = {}): RunState {
+  const run = createRun('knight', 1);
+  Object.assign(run.character, setup.character);
+  run.upgrades = setup.upgrades ?? {};
+  const fight = createFight(run, setup.enemy ?? 'slime', setup.elite ?? false);
+  Object.assign(fight.enemy, setup.enemyState);
+  Object.assign(fight.player, setup.playerState);
+  run.phase = { type: 'fight', fight };
+  return run;
+}
+
+export function fightOf(run: RunState): FightState {
+  if (run.phase.type !== 'fight') throw new Error(`Expected a fight, but the phase is ${run.phase.type}`);
+  return run.phase.fight;
+}
+
+/** Plays the actions in order and returns the last state with the events of the last action. */
+export function play(run: RunState, ...actions: ActionId[]): { run: RunState; events: GameEvent[] } {
+  let result: { run: RunState; events: GameEvent[] } = { run, events: [] };
+  for (const action of actions) result = applyChoice(result.run, { type: 'action', action });
+  return result;
+}

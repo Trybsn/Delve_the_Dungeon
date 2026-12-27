@@ -1,0 +1,7 @@
+{
+  "name": "Rogue Game",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "vue-vite"
+}
