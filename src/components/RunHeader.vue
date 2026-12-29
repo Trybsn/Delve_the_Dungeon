@@ -56,10 +56,11 @@ const stats = computed(() => {
 }
 
 .portrait {
-  display: block;
+  display: grid;
+  place-items: center;
   width: 2.5rem;
   height: 2.5rem;
-  padding: 0.25rem;
+  padding: 0;
 }
 
 .character :deep(.bubble) {

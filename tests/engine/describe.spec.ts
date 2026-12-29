@@ -11,6 +11,13 @@ describe('enemy moves', () => {
     expect(describeMove({ name: 'Drain Bite', type: 'attack', damage: 5, drainPercent: 50 }, 5)).toBe(
       'Deals 5 damage and heals for 50% of the damage you take.',
     );
+    const status = { damage: 2, turns: 3 };
+    expect(describeMove({ name: 'Venom Bite', type: 'attack', damage: 5, poison: status }, 5)).toBe(
+      'Deals 5 damage and applies Poison.',
+    );
+    expect(describeMove({ name: 'Ember Breath', type: 'attack', damage: 5, burn: status }, 5)).toBe(
+      'Deals 5 damage and applies Burn.',
+    );
   });
 
   test('explanations contain only the effect', () => {

@@ -1,11 +1,12 @@
-/** Draws all sprites, and writes them to src/sprites and the Android icon. Run with `npm run sprites`. */
+/** Draws all sprites, and writes them to src/sprites, the Android icon and gallery/. Run with `npm run sprites`. */
 import { writeFileSync } from 'node:fs';
 
 import { PALETTE } from '../../src/sprites/palette.ts';
 
-import { SPRITES } from './characters.mjs';
-import { EFFECT_SPRITES } from './effects.mjs';
+import { CLASS_SPRITES, ENEMY_SPRITES, PORTRAITS } from './characters.mjs';
+import { STATUS_SPRITES, UPGRADE_SPRITES } from './effects.mjs';
 import { EVENT_SPRITES, TORCH } from './events.mjs';
+import { writeGallery } from './gallery.mjs';
 
 const write = (path, text) => writeFileSync(new URL(`../../${path}`, import.meta.url), text);
 const list = (rows, indent) => rows.map((row) => `${indent}'${row}',\n`).join('');
@@ -24,7 +25,16 @@ ${extra}`,
   );
 }
 
-writeSprites('characters', 'characters', 'ClassId, EnemyId', 'CHARACTER_SPRITES', 'ClassId | EnemyId', SPRITES);
+const portraits = Object.entries(PORTRAITS).map(([name, draw]) => `  ${name}: [\n${list(draw().toRows(), '    ')}  ],\n`);
+writeSprites(
+  'characters',
+  'characters',
+  'ClassId, EnemyId',
+  'CHARACTER_SPRITES',
+  'ClassId | EnemyId',
+  { ...CLASS_SPRITES, ...ENEMY_SPRITES },
+  `\n/** Small heads, for classes whose head can't be cut out of the sprite. */\nexport const PORTRAITS: Partial<Record<ClassId | EnemyId, string[]>> = {\n${portraits.join('')}};\n`,
+);
 writeSprites(
   'events',
   'events',
@@ -34,11 +44,15 @@ writeSprites(
   EVENT_SPRITES,
   `\nexport const TORCH = [\n${list(TORCH(), '  ')}];\n`,
 );
-writeSprites('effects', 'effects', 'StatusId, UpgradeId', 'EFFECT_SPRITES', 'StatusId | UpgradeId', EFFECT_SPRITES);
+writeSprites('effects', 'effects', 'StatusId, UpgradeId', 'EFFECT_SPRITES', 'StatusId | UpgradeId', {
+  ...STATUS_SPRITES,
+  ...UPGRADE_SPRITES,
+});
+writeGallery({ classes: CLASS_SPRITES, enemies: ENEMY_SPRITES, events: EVENT_SPRITES, statuses: STATUS_SPRITES });
 
 // A draft of the Android icon: the Knight, 2dp for each pixel, inside the part that is never cut off.
 const paths = {};
-SPRITES.knight()
+CLASS_SPRITES.knight()
   .toRows()
   .forEach((row, y) => {
     for (const { 0: strip, index: x } of row.matchAll(/([^.])\1*/g)) {

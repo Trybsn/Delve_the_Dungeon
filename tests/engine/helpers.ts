@@ -1,8 +1,9 @@
-import type { ActionId, Character, EnemyId, FightState, GameEvent, RunState, UpgradeId } from '@/engine';
+import type { ActionId, Character, ClassId, EnemyId, FightState, GameEvent, RunState, UpgradeId } from '@/engine';
 import { applyChoice, createRun } from '@/engine';
 import { createFight } from '@/engine/combat';
 
 export interface FightSetup {
+  classId?: ClassId;
   enemy?: EnemyId;
   elite?: boolean;
   character?: Partial<Character>;
@@ -11,9 +12,9 @@ export interface FightSetup {
   playerState?: Partial<FightState['player']>;
 }
 
-/** A Knight at the start of a fight, with any part of the state replaced. */
+/** The start of a fight, with the Knight if no class is given, and with any part of the state replaced. */
 export function startFight(setup: FightSetup = {}): RunState {
-  const run = createRun('knight', 1);
+  const run = createRun(setup.classId ?? 'knight', 1);
   Object.assign(run.character, setup.character);
   run.upgrades = setup.upgrades ?? {};
   const fight = createFight(run, setup.enemy ?? 'slime', setup.elite ?? false);

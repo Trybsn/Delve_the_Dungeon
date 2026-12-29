@@ -1,8 +1,7 @@
 /** Illustrations of the events, and other objects in the scenes. */
-import { Canvas, RAMPS } from './draw.mjs';
+import { byColumn, Canvas, RAMPS } from './draw.mjs';
 
 const { leather } = RAMPS;
-const byColumn = (limits, colors) => (x) => colors[limits.findIndex((limit) => x < limit)] ?? colors.at(-1);
 
 function healingFountain() {
   const c = new Canvas(32);

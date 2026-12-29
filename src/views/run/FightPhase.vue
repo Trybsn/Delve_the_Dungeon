@@ -1,6 +1,6 @@
 <template>
   <section class="fight">
-    <div class="stage" :style="{ '--enemy-columns': CHARACTER_SPRITES[fight.enemyId].length }">
+    <div class="stage" :class="{ wide }" :style="{ '--enemy-columns': columns, '--enemy-rows': rows }">
       <FighterPanel
         side="enemy"
         :sprite="fight.enemyId"
@@ -74,7 +74,7 @@ import type { SideEffects } from '@/composables/useFightPlayback';
 import { CLASSES, SPECIALS } from '@/content/classes';
 import { ENEMIES } from '@/content/enemies';
 import { RULES } from '@/content/rules';
-import type { ActionId, ActionInfo, Choice, FightState, RunState, Side } from '@/engine';
+import type { ActionId, ActionInfo, Choice, FightState, RunState, Side, SpecialId } from '@/engine';
 import { describeMove, getActions, getIntent } from '@/engine';
 import { CHARACTER_SPRITES } from '@/sprites/characters';
 
@@ -88,21 +88,37 @@ const { run, fight } = defineProps<{
 const emit = defineEmits<{ choose: [choice: Choice] }>();
 
 const intent = computed(() => getIntent(fight));
+const rows = computed(() => CHARACTER_SPRITES[fight.enemyId].length);
+const columns = computed(() => CHARACTER_SPRITES[fight.enemyId][0].length);
+const wide = computed(() => columns.value > rows.value);
 
 const buttons = computed(() => {
   const { attack, defend, rest, special } = getActions(run, fight);
-  const { stored } = fight.player;
+  const specialId = CLASSES[run.character.classId].special;
   return [
     { info: attack, name: 'Attack', lines: [attack.reason ?? `Deals ${attack.damage} damage`] },
     { info: defend, name: 'Defend', lines: defendLines(defend) },
     { info: rest, name: 'Rest', lines: [rest.staminaGain ? `+${rest.staminaGain} stamina` : 'Stamina is full'] },
     {
       info: special,
-      name: SPECIALS[CLASSES[run.character.classId].special].name,
-      lines: [special.reason ?? `Deals ${special.damage} damage`, `Stored: ${stored}/${RULES.retaliateLimit}`],
+      name: SPECIALS[specialId].name,
+      lines: [special.reason ?? `Deals ${special.damage} damage`, ...specialState(specialId)],
     },
   ];
 });
+
+/** What the class has collected for its Special. */
+function specialState(id: SpecialId): string[] {
+  const { stored, charges } = fight.player;
+  switch (id) {
+    case 'retaliate':
+      return [`Stored: ${stored}/${RULES.retaliateLimit}`];
+    case 'arcaneBlast':
+      return [`Charges: ${charges}/${RULES.maxCharges}`];
+    case 'backstab':
+      return [];
+  }
+}
 
 function defendLines({ reason, blocked }: ActionInfo): string[] {
   if (reason) return [reason];
@@ -126,6 +142,8 @@ function act(action: ActionId): void {
   /* Everything in a fight except the two sprites. */
   --other-height: calc(27.25rem + var(--ion-safe-area-top, 0px) + var(--ion-safe-area-bottom, 0px));
   --other-width: 13.25rem;
+  /* The height of both sprites, which stand below each other. */
+  --rows: calc(32 + var(--enemy-rows));
 
   /*
    * One pixel of a sprite. It is the same for both fighters, so a boss is larger and not only finer.
@@ -139,6 +157,44 @@ function act(action: ActionId): void {
   margin-inline: -1rem;
 }
 
+/*
+ * The final boss is wider than high, and gets the full width. Its name, HP and statuses are above it, next
+ * to the intent, which has a fixed width so that a longer name doesn't change the HP bar.
+ */
+.wide {
+  --other-width: 2rem;
+  --info-height: 3rem;
+}
+
+.wide .enemy {
+  grid-template-areas: 'info above' 'body body';
+  grid-template-columns: minmax(0, 1fr) 11rem;
+  justify-content: stretch;
+}
+
+.wide .enemy :deep(.info),
+.wide .enemy :deep(.above) {
+  align-self: start;
+}
+
+.wide .enemy :deep(.info) {
+  text-align: start;
+}
+
+.wide .enemy :deep(.body) {
+  justify-self: end;
+}
+
+.wide .enemy :deep(.statuses) {
+  justify-content: start;
+}
+
+.wide .enemy :deep(.statuses .bubble) {
+  right: auto;
+  left: 0;
+  max-width: 15rem;
+}
+
 /* Older Android versions can't round, and keep the fixed size. */
 @supports (width: round(down, 1px, 1px)) {
   .stage {
@@ -147,8 +203,8 @@ function act(action: ActionId): void {
       round(
         down,
         min(
-          (100dvh - var(--other-height)) / (32 + var(--enemy-columns)),
-          (100vw - var(--other-width)) / var(--enemy-columns)
+          (100dvh - var(--other-height) - var(--info-height, 0rem)) / var(--rows),
+          (min(100vw, 40rem) - var(--other-width)) / var(--enemy-columns)
         ),
         0.0625rem
       ),
@@ -158,13 +214,16 @@ function act(action: ActionId): void {
 }
 
 /* Both stand on the same floor. It starts behind the enemy, and the player is closer. */
-.stage .enemy {
+.stage {
   --floor: 2.25rem;
-
-  flex: 1;
-  background:
+  --room:
     linear-gradient(transparent 0 calc(100% - var(--floor)), #383160 0 calc(100% - var(--floor) + 0.375rem), #2a2446 0),
     var(--bricks) var(--wall);
+}
+
+.stage .enemy {
+  flex: 1;
+  background: var(--room);
 }
 
 .stage .player {
@@ -241,9 +300,10 @@ function act(action: ActionId): void {
 
 .title {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.375rem;
   align-items: center;
   margin-bottom: 0.125rem;
+  white-space: nowrap;
 }
 
 /* Lets a tap on a locked button reach the page, where it skips the animations. */
@@ -308,6 +368,64 @@ function act(action: ActionId): void {
   .action {
     height: 5.25rem;
     padding-block: 0.5625rem 0.375rem;
+  }
+}
+
+/* The final boss is small here, and moves up next to its statuses. */
+@media (max-height: 700px) and (max-width: 699px) {
+  .wide .enemy :deep(.body) {
+    margin-top: -1.75rem;
+  }
+
+  .wide .enemy :deep(.statuses) {
+    column-gap: 0.5rem;
+  }
+}
+
+/*
+ * On a computer there is much more width than height. The final boss is as high as the room here: its name
+ * and HP are on its left, and its feet are just above the player's HP bar. The player keeps a small size.
+ */
+@media (min-width: 700px) {
+  .wide {
+    --other-width: 14rem;
+    --info-height: 0rem;
+    --other-height: 29rem;
+    --rows: var(--enemy-rows);
+    /* From the floor under the boss to the bottom of the room. */
+    --front: 4.25rem;
+    --floor: calc(var(--front) + 3rem);
+
+    position: relative;
+  }
+
+  .wide .enemy {
+    grid-template: 'info above' minmax(0, 1fr) / minmax(0, 1fr) calc(var(--enemy-columns) * var(--pixel));
+    column-gap: 1rem;
+    align-content: stretch;
+    padding-block: 0.25rem var(--front);
+  }
+
+  .wide .enemy :deep(.body) {
+    grid-area: above;
+  }
+
+  .wide .player {
+    --pixel: 0.125rem;
+
+    position: absolute;
+    inset: auto 0 0;
+    /* The HP bar ends before the feet of the boss. */
+    grid-template-columns: auto minmax(0, 12.75rem);
+    align-items: end;
+    background: none;
+  }
+}
+
+/* A low window on a computer. */
+@media (min-width: 700px) and (max-height: 700px) {
+  .wide {
+    --other-height: 26rem;
   }
 }
 </style>

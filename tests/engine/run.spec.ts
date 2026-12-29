@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 
 import { fightOf, play, startFight } from './helpers';
 
-import { applyChoice, createRun } from '@/engine';
+import { FLOORS } from '@/content/floors';
+import { applyChoice, createRun, getReachableChambers } from '@/engine';
 
 const lastHit = { enemyState: { hp: 1 } };
 
@@ -41,18 +42,56 @@ describe('XP and levels', () => {
 });
 
 describe('a run', () => {
-  test('beating the Slime King wins the prototype and gives no XP', () => {
-    const { run, events } = play(startFight({ ...lastHit, enemy: 'slimeKing' }), 'attack');
-    expect(run.phase.type).toBe('victory');
-    expect(run.character.xp).toBe(0);
+  test.each([
+    [1, 'slimeKing'],
+    [2, 'necromancer'],
+  ] as const)('beating the boss of floor %i heals to full and opens the next floor', (floor, enemy) => {
+    const before = startFight({ ...lastHit, enemy, character: { hp: 10, xp: 15 } });
+    before.floor = floor;
+    before.visited = ['1-1', 'boss'];
+    const { run, events } = play(before, 'attack');
+    expect(run).toMatchObject({ floor: floor + 1, visited: [], phase: { type: 'map' } });
+    expect(run.character).toMatchObject({ hp: 50, xp: 15, level: 1 }); // bosses give no XP
+    expect(run.map).not.toEqual(before.map);
+    expect(getReachableChambers(run)).toEqual(run.map[0]);
+    expect(events.at(-1)).toEqual({ type: 'floorReached', floor: floor + 1 });
+  });
+
+  test('beating the Dragon wins the run', () => {
+    const before = startFight({ ...lastHit, enemy: 'dragon' });
+    before.floor = 3;
+    const { run, events } = play(before, 'attack');
+    expect(run).toMatchObject({ floor: 3, phase: { type: 'victory' }, character: { xp: 0 } });
     expect(events.at(-1)).toEqual({ type: 'victory' });
   });
 
-  test('stored damage, stamina and guard start again in every fight, but HP carries over', () => {
+  test('each floor has its own enemies and boss', () => {
+    for (const [index, { enemies, boss }] of FLOORS.entries()) {
+      const met = new Set<string>();
+      for (let seed = 0; seed < 60; seed++) {
+        const run = createRun('knight', seed);
+        run.floor = index + 1;
+        met.add(fightOf(applyChoice(run, { type: 'enterChamber', chamberId: '1-1' }).run).enemyId);
+        run.visited = [run.map[4][0].id];
+        expect(fightOf(applyChoice(run, { type: 'enterChamber', chamberId: 'boss' }).run).enemyId).toBe(boss);
+      }
+      expect(met).toEqual(new Set(enemies));
+    }
+  });
+
+  test.each([
+    ['knight', { hp: 50, attack: 6, block: 70 }],
+    ['mage', { hp: 32, attack: 9, block: 50 }],
+    ['rogue', { hp: 40, attack: 7, block: 60 }],
+  ] as const)('the %s starts with its own stats', (classId, stats) => {
+    expect(createRun(classId, 1).character).toMatchObject({ classId, maxHp: stats.hp, maxStamina: 3, ...stats });
+  });
+
+  test('stored damage, charges, stamina and guard start again in every fight, but HP carries over', () => {
     const start = createRun('knight', 1);
     start.character.hp = 30;
     const { run } = applyChoice(start, { type: 'enterChamber', chamberId: '1-1' });
-    expect(fightOf(run).player).toMatchObject({ stamina: 3, stored: 0, attacksMade: 0 });
+    expect(fightOf(run).player).toMatchObject({ stamina: 3, stored: 0, charges: 0, attacksMade: 0 });
     expect(run.character.hp).toBe(30);
   });
 

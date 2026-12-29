@@ -132,7 +132,7 @@ function applyToCopy(run: RunState, event: GameEvent): void {
   const { character } = run;
   switch (event.type) {
     case 'playerActed':
-      if (event.action === 'special') fight.player.stored = 0;
+      if (event.action === 'special') Object.assign(fight.player, { stored: 0, charges: 0 });
       break;
     case 'damage':
       if (event.target === 'enemy') fight.enemy.hp = Math.max(fight.enemy.hp - event.amount, 0);
@@ -148,6 +148,9 @@ function applyToCopy(run: RunState, event: GameEvent): void {
     case 'damageStored':
       fight.player.stored += event.amount;
       break;
+    case 'chargesGained':
+      fight.player.charges += event.amount;
+      break;
     case 'guardStarted':
       fight.enemy.guard = event.percent;
       break;
@@ -158,12 +161,13 @@ function applyToCopy(run: RunState, event: GameEvent): void {
       fight.enemy.strength += event.amount;
       break;
     case 'statusApplied':
-      applyStatus(fight, event.target, event.status, event.turns);
+      applyStatus(fight, event);
       break;
   }
 }
 
-function applyStatus(fight: FightState, target: Side, status: 'poison' | 'burn' | 'weaken', turns: number): void {
+function applyStatus(fight: FightState, event: GameEvent & { type: 'statusApplied' }): void {
+  const { target, status, damage = 0, turns } = event;
   if (status === 'weaken') fight.player.weaken = turns;
-  else fight[target][status] = { damage: fight[target][status]?.damage ?? 0, turns };
+  else fight[target][status] = { damage, turns };
 }

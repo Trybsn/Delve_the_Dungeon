@@ -3,8 +3,8 @@
     <WallScene class="end-scene">
       <CharacterSprite :name="run.character.classId" :scale="4" :class="{ fallen: !won }" />
     </WallScene>
-    <h1>{{ won ? 'The Slime King has fallen' : 'Your run ends here' }}</h1>
-    <p v-if="won">You cleared floor {{ run.floor }}.</p>
+    <h1>{{ won ? `The ${lastBoss} has fallen` : 'Your run ends here' }}</h1>
+    <p v-if="won">You cleared all {{ FLOORS.length }} floors as the {{ CLASSES[run.character.classId].name }}.</p>
     <p v-else>
       You reached chamber {{ run.visited.length }} of {{ run.map.length }} on floor {{ run.floor }}. {{ cause }}
     </p>
@@ -29,11 +29,15 @@ import { computed } from 'vue';
 
 import CharacterSprite from '@/components/CharacterSprite.vue';
 import WallScene from '@/components/WallScene.vue';
+import { CLASSES } from '@/content/classes';
+import { ENEMIES } from '@/content/enemies';
+import { FLOORS } from '@/content/floors';
 import type { RunState } from '@/engine';
 
 const { run } = defineProps<{ run: RunState; cause: string }>();
 defineEmits<{ newRun: []; menu: [] }>();
 
+const lastBoss = ENEMIES[FLOORS[FLOORS.length - 1].boss].name;
 const won = computed(() => run.phase.type === 'victory');
 </script>
 

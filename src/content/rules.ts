@@ -7,6 +7,11 @@ export const RULES = {
   defendCost: 1,
   restStamina: 2,
   retaliateLimit: 30,
+  minCharges: 3,
+  maxCharges: 5,
+  backstabCost: 1,
+  /** Of the attack value. */
+  backstabPercent: 250,
   weakenPercent: 25,
 
   maxBlock: 90,

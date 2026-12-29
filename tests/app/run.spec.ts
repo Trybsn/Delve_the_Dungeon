@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
+import { ENEMIES } from '../../src/content/enemies';
 import { EVENTS } from '../../src/content/events';
 
 /** Starts a run with a fixed seed, so that every test run plays the same game. */
-async function startRun(page: Page, seed: number): Promise<void> {
+async function startRun(page: Page, seed: number, className = 'Knight'): Promise<void> {
   await page.addInitScript((value) => {
     const original = crypto.getRandomValues.bind(crypto);
     crypto.getRandomValues = (array) => {
@@ -17,8 +18,9 @@ async function startRun(page: Page, seed: number): Promise<void> {
   }, seed);
   await page.goto('/menu');
   await page.getByRole('button', { name: 'New run' }).click();
-  await page.getByRole('button', { name: 'Start as Knight' }).click();
-  await expect(page.getByRole('heading', { name: 'Choose where to start' })).toBeVisible();
+  await page.getByRole('button', { name: new RegExp(`^${className}`) }).click();
+  await page.getByRole('button', { name: `Start as ${className}` }).click();
+  await expect(page.getByRole('heading', { name: 'Floor 1: choose where to start' })).toBeVisible();
 }
 
 const ACTION_CLASSES = { Attack: 'attack', Defend: 'defend', Rest: 'rest', Retaliate: 'special' };
@@ -61,7 +63,7 @@ async function playPhase(page: Page, phase: string): Promise<void> {
   }
 }
 
-test('a whole floor can be played to the end', async ({ page }) => {
+test('a whole run can be played to its end', async ({ page }) => {
   test.setTimeout(90_000);
   // Without animations the numbers still change step by step, which is what players with this setting see.
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -129,20 +131,83 @@ test('a fight fits on a small phone without scrolling', async ({ page }) => {
 });
 
 /** Replaces parts of the current fight, to test states that are rare in a normal game. */
-async function changeFight(page: Page, enemy: object, player: object = {}): Promise<void> {
+async function changeFight(
+  page: Page,
+  enemy: object,
+  player: object = {},
+  fight: object = {},
+  runChange: object = {},
+): Promise<void> {
   await page.evaluate(
-    ([enemyChange, playerChange]) => {
+    ([enemyChange, playerChange, fightChange, otherChange]) => {
       const { __vue_app__: app } = document.querySelector('#app') as any;
       const store = app.config.globalProperties.$pinia._s.get('run');
       const run = JSON.parse(JSON.stringify(store.run));
-      run.phase.fight.enemyId = 'slimeKing';
+      Object.assign(run.phase.fight, { enemyId: 'slimeKing' }, fightChange);
       Object.assign(run.phase.fight.enemy, { hp: 25, maxHp: 55, moveIndex: 2 }, enemyChange);
       Object.assign(run.phase.fight.player, playerChange);
-      store.run = run;
+      store.run = Object.assign(run, otherChange);
     },
-    [enemy, player],
+    [enemy, player, fight, runChange],
   );
 }
+
+for (const [className, special] of [
+  ['Knight', { stored: 12 }],
+  ['Mage', { charges: 3 }],
+  ['Rogue', {}],
+] as const) {
+  test(`the ${className} can fight every enemy on a small phone without scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await startRun(page, 1, className);
+    await page.locator('.room.open').first().click();
+    for (const [enemyId, { name, pattern }] of Object.entries(ENEMIES)) {
+      for (const [moveIndex, move] of pattern.entries()) {
+        await changeFight(page, { moveIndex, hp: 55 }, { ...special, weaken: 3 }, { enemyId, elite: true });
+        await expect(page.locator('.enemy h2')).toHaveText(`Elite ${name}`);
+        await expect(page.locator('.intent')).toContainText(move.name);
+        const problems = await page.evaluate(() => {
+          const isCut = (element: Element) =>
+            element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth;
+          const isOutside = (element: Element) => {
+            const { left, right, bottom } = element.getBoundingClientRect();
+            return left < 0 || right > innerWidth || bottom > innerHeight;
+          };
+          return [
+            ...[...document.querySelectorAll('.actions button')].filter((button) => isCut(button) || isOutside(button)),
+            ...[...document.querySelectorAll('.fighter h2, .fighter .status, .intent')].filter(isOutside),
+          ].map((element) => element.textContent);
+        });
+        expect(problems, `${name}: ${move.name}`).toEqual([]);
+      }
+    }
+  });
+}
+
+test('beating a boss opens the next floor with full HP', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startRun(page, 1, 'Rogue');
+  const before = await page.locator('.map').boundingBox();
+  await page.locator('.room.open').first().click();
+  await changeFight(page, { hp: 1, moveIndex: 0 });
+  await action(page, 'Attack').click();
+  await expect(page.getByRole('heading', { name: 'Floor 2: choose where to start' })).toBeVisible();
+  await expect(page.locator('.result')).toContainText('Slime King defeated');
+  await expect(page.locator('.result')).toContainText('Fully healed');
+  await expect(page.locator('.stat-bar').first()).toContainText('40/40');
+  // The message fits on its line, so the map is where it was on floor 1.
+  expect(await page.locator('.result .effects').evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(24);
+  expect(await page.locator('.map').boundingBox()).toEqual(before);
+});
+
+test('beating the Dragon wins the run', async ({ page }) => {
+  await startRun(page, 1, 'Mage');
+  await page.locator('.room.open').first().click();
+  await changeFight(page, { hp: 1, moveIndex: 2 }, {}, { enemyId: 'dragon' }, { floor: 3 });
+  await action(page, 'Attack').click();
+  await expect(page.getByRole('heading', { name: 'The Dragon has fallen' })).toBeVisible();
+  await expect(page.getByText('You cleared all 3 floors as the Mage.')).toBeVisible();
+});
 
 test('a boss fight with many effects still fits on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
@@ -190,6 +255,71 @@ test('statuses and the intent are explained on tap and on hover, inside the scre
   await page.locator('.fight .message').hover();
   await expect(tip).toHaveCount(0);
 });
+
+for (const [width, height] of [
+  [360, 640],
+  [360, 800],
+  [412, 915],
+  [768, 1024],
+  [1366, 650],
+  [1366, 720],
+  [1920, 950],
+]) {
+  test(`the Dragon fits with all its statuses (${width}×${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startRun(page, 1);
+    await page.locator('.room.open').first().click();
+    const dragon = { hp: 110, maxHp: 110, guard: 60 };
+    await changeFight(page, dragon, {}, { enemyId: 'dragon' });
+    const name = page.locator('.enemy h2');
+    await expect(name).toHaveText('Dragon');
+    const before = (await name.boundingBox())!;
+    const damage = { damage: 2, turns: 3 };
+    await changeFight(page, { ...dragon, poison: damage, burn: damage }, {}, { enemyId: 'dragon' });
+    await expect(page.locator('.enemy .status')).toHaveCount(3);
+    expect(await name.boundingBox()).toEqual(before);
+
+    const sprite = (await page.locator('.enemy .body').boundingBox())!;
+    const player = (await page.locator('.player .body').boundingBox())!;
+    if (width < 700) expect(sprite.width / player.width).toBeCloseTo(94 / 32, 1);
+    expect(sprite.x).toBeGreaterThanOrEqual(0);
+    // It fills the width of a normal phone, and more than half of the room on a computer.
+    const stage = (await page.locator('.stage').boundingBox())!;
+    if (width >= 700) expect(sprite.width).toBeGreaterThan(stage.width * (width > 1000 && height > 700 ? 0.55 : 0.43));
+    else if (height > 700) expect(sprite.width).toBeGreaterThan(width * 0.75);
+    expect(sprite.y + sprite.height).toBeLessThanOrEqual(stage.y + stage.height);
+    if (width >= 700) {
+      // The player is in front of it, lower and to the left. The HP bar ends before its feet.
+      expect(player.y + player.height).toBeGreaterThan(sprite.y + sprite.height);
+      const own = (await page.locator('.player .stat-bar').boundingBox())!;
+      expect(own.x + own.width).toBeLessThan(sprite.x + sprite.width * 0.21);
+    }
+    // A longer intent doesn't change the HP bar.
+    const bar = page.locator('.enemy .stat-bar');
+    const barBox = await bar.boundingBox();
+    await changeFight(page, { ...dragon, moveIndex: 1, poison: damage, burn: damage }, {}, { enemyId: 'dragon' });
+    await expect(page.locator('.intent')).toContainText('Ember Breath');
+    expect(await bar.boundingBox()).toEqual(barBox);
+    const intent = (await page.locator('.intent').boundingBox())!;
+    expect(intent.y + intent.height).toBeLessThanOrEqual(sprite.y);
+    await expect(action(page, 'Rest')).toBeInViewport({ ratio: 1 });
+    for (const status of await page.locator('.enemy .status').all()) {
+      const box = (await status.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(intent.y + intent.height);
+      // On a short screen they are next to the sprite, whose first columns are empty at the top.
+      if (width >= 700) expect(box.x + box.width).toBeLessThanOrEqual(sprite.x);
+      else if (height > 700) expect(box.y + box.height).toBeLessThanOrEqual(sprite.y);
+      else expect(box.x + box.width).toBeLessThanOrEqual(sprite.x + sprite.width * 0.09);
+      await status.getByRole('button').tap();
+      const tip = (await page.getByRole('tooltip').boundingBox())!;
+      expect(tip.x).toBeGreaterThanOrEqual(0);
+      expect(tip.x + tip.width).toBeLessThanOrEqual(width);
+      expect(tip.width).toBeGreaterThan(150);
+      await page.locator('.fight .message').tap();
+    }
+  });
+}
 
 for (const [width, height] of [
   [1920, 1080],

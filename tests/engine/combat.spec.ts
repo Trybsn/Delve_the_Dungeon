@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
+import type { FightSetup } from './helpers';
 import { fightOf, play, startFight } from './helpers';
 
-import type { GameEvent } from '@/engine';
+import { ENEMIES } from '@/content/enemies';
+import type { EnemyId, GameEvent } from '@/engine';
 import { getActions, getIntent } from '@/engine';
 
 const types = (events: GameEvent[]) => events.map(({ type }) => type);
@@ -151,13 +153,128 @@ describe('Retaliate', () => {
   });
 });
 
-describe('enemies', () => {
-  test('the intent shows the exact damage of the next attack', () => {
-    for (const enemy of ['slime', 'bat', 'goblin', 'slimeKing'] as const) {
-      const run = startFight({ enemy });
-      const { damage } = getIntent(fightOf(run));
-      expect(play(run, 'rest').run.character.hp).toBe(50 - damage!);
+describe('Arcane Blast', () => {
+  const mage = (charges: number, setup: FightSetup = {}) =>
+    startFight({ classId: 'mage', enemy: 'golem', playerState: { charges }, ...setup });
+
+  test('each Attack adds 1 charge, up to 5', () => {
+    const { run, events } = play(mage(0), 'attack');
+    expect(fightOf(run).player.charges).toBe(1);
+    expect(events).toContainEqual({ type: 'chargesGained', amount: 1 });
+    const full = play(mage(5), 'attack');
+    expect(fightOf(full.run).player.charges).toBe(5);
+    expect(types(full.events)).not.toContain('chargesGained');
+  });
+
+  test('only Attacks add charges, and only for the Mage', () => {
+    expect(fightOf(play(mage(1), 'defend').run).player.charges).toBe(1);
+    expect(fightOf(play(mage(1), 'rest').run).player.charges).toBe(1);
+    expect(fightOf(play(startFight(), 'attack').run).player.charges).toBe(0);
+  });
+
+  test('needs 3 charges, uses all of them and costs no stamina', () => {
+    const tooFew = mage(2);
+    expect(getActions(tooFew, fightOf(tooFew)).special).toMatchObject({ available: false, reason: 'Needs 3 charges' });
+    for (const charges of [3, 4, 5]) {
+      const { run } = play(mage(charges), 'special');
+      expect(fightOf(run).enemy.hp).toBe(55 - 9 * charges);
+      expect(fightOf(run).player).toMatchObject({ charges: 0, stamina: 3 });
     }
+  });
+
+  test('is reduced by guard and Weaken like other damage', () => {
+    const run = mage(4, { enemyState: { guard: 75 }, playerState: { charges: 4, weaken: 1 } });
+    expect(getActions(run, fightOf(run)).special.damage).toBe(7); // 36 × 75% × 25% = 6.75
+  });
+});
+
+describe('Backstab', () => {
+  const rogue = (setup: FightSetup = {}) => startFight({ classId: 'rogue', enemy: 'golem', ...setup });
+
+  test('needs an enemy that is not attacking', () => {
+    for (const [enemy, { pattern }] of Object.entries(ENEMIES)) {
+      pattern.forEach((move, moveIndex) => {
+        const run = rogue({ enemy: enemy as EnemyId, enemyState: { moveIndex } });
+        const { available, reason } = getActions(run, fightOf(run)).special;
+        expect(available).toBe(move.type !== 'attack');
+        expect(reason).toBe(available ? undefined : 'Enemy is attacking');
+      });
+    }
+  });
+
+  test('deals 2.5 times the attack value and costs 1 stamina', () => {
+    const { run } = play(rogue({ enemyState: { moveIndex: 1 } }), 'special');
+    expect(fightOf(run).enemy.hp).toBe(55 - 18); // 17.5 rounded to the nearest number
+    expect(fightOf(run).player.stamina).toBe(2);
+    const tired = rogue({ enemyState: { moveIndex: 1 }, playerState: { stamina: 0 } });
+    expect(getActions(tired, fightOf(tired)).special).toMatchObject({ available: false, reason: 'Not enough stamina' });
+  });
+
+  test('ignores guard, but not Weaken', () => {
+    const guarded = rogue({ enemyState: { moveIndex: 1, guard: 75 } });
+    expect(getActions(guarded, fightOf(guarded)).special.damage).toBe(18);
+    expect(fightOf(play(guarded, 'special').run).enemy.guard).toBe(0);
+    const weak = rogue({ enemyState: { moveIndex: 1, guard: 75 }, playerState: { weaken: 1 } });
+    expect(getActions(weak, fightOf(weak)).special.damage).toBe(13); // 17.5 × 75% = 13.125
+  });
+});
+
+describe('enemies', () => {
+  test('the intent shows the exact damage of every attack', () => {
+    for (const [enemy, { pattern }] of Object.entries(ENEMIES)) {
+      pattern.forEach((move, moveIndex) => {
+        if (move.type !== 'attack') return;
+        const run = startFight({ enemy: enemy as EnemyId, enemyState: { moveIndex } });
+        const { damage } = getIntent(fightOf(run));
+        const hit = play(run, 'rest').events.find((event) => event.type === 'damage' && event.source === 'enemyAttack');
+        expect(hit).toMatchObject({ amount: damage });
+      });
+    }
+  });
+
+  test('every enemy has a move that is not an attack', () => {
+    for (const { pattern } of Object.values(ENEMIES)) expect(pattern.some(({ type }) => type !== 'attack')).toBe(true);
+  });
+
+  test("the Spider's Venom Bite poisons for 2 damage, 3 times", () => {
+    const { run, events } = play(startFight({ enemy: 'spider' }), 'rest');
+    expect(events).toContainEqual({ type: 'statusApplied', target: 'player', status: 'poison', damage: 2, turns: 3 });
+    expect(run.character.hp).toBe(50 - 5 - 2);
+    const later = play(run, 'rest', 'rest').run; // Pounce, then Web
+    expect(later.character.hp).toBe(43 - 8 - 2 - 2);
+    expect(fightOf(later).player.poison).toBeNull();
+  });
+
+  test("the Dragon's Ember Breath burns before its next move, and cannot be blocked", () => {
+    const start = startFight({ enemy: 'dragon', enemyState: { moveIndex: 1 } });
+    const breath = play(start, 'defend').run;
+    expect(breath.character.hp).toBe(48); // 5 × 30% = 1.5 rounded up
+    expect(fightOf(breath).player.burn).toEqual({ damage: 2, turns: 3 });
+    const { run, events } = play(breath, 'defend');
+    expect(run.character.hp).toBe(46);
+    expect(types(events).indexOf('damage')).toBeLessThan(types(events).indexOf('enemyActed'));
+  });
+
+  test("the Cultist's Strength raises all its later attacks, and stacks", () => {
+    const start = startFight({ enemy: 'cultist' });
+    const once = play(start, 'rest').run;
+    expect(getIntent(fightOf(once)).damage).toBe(9);
+    const twice = play(once, 'rest', 'rest', 'rest').run;
+    expect(getIntent(fightOf(twice)).damage).toBe(12);
+  });
+
+  test('the Necromancer heals 10, but not above its max HP', () => {
+    const heal = (hp: number) =>
+      fightOf(play(startFight({ enemy: 'necromancer', enemyState: { hp, moveIndex: 3 } }), 'rest').run).enemy.hp;
+    expect(heal(50)).toBe(60);
+    expect(heal(90)).toBe(95);
+  });
+
+  test('the Wraith drains 2 stamina, and the Golem charges up without doing anything else', () => {
+    expect(fightOf(play(startFight({ enemy: 'wraith' }), 'attack').run).player.stamina).toBe(0);
+    const charged = play(startFight({ enemy: 'golem', enemyState: { moveIndex: 1 } }), 'rest').run;
+    expect(charged.character.hp).toBe(50);
+    expect(getIntent(fightOf(charged)).damage).toBe(26);
   });
 
   test('the pattern repeats', () => {

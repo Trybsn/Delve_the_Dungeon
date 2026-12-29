@@ -1,6 +1,6 @@
 <template>
   <section class="map-phase">
-    <h2>{{ run.visited.length === 0 ? 'Choose where to start' : 'Choose the next chamber' }}</h2>
+    <h2>{{ run.visited.length === 0 ? `Floor ${run.floor}: choose where to start` : 'Choose the next chamber' }}</h2>
     <div class="map">
       <svg class="corridors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <g v-for="layer in ['edge', 'floor']" :key="layer" :class="layer">

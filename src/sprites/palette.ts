@@ -7,8 +7,12 @@ export const PALETTE: Record<string, string> = {
   g: '#a9bccd',
   s: '#63779a',
   S: '#3c4768',
+  N: '#262c45',
   r: '#e0525a', // blood
   R: '#93303f',
+  A: '#5f2036',
+  M: '#371528',
+  f: '#ef8a3d', // fire
   y: '#ffd36e', // gold
   Y: '#c78634',
   L: '#b8e986', // moss, from light to dark
@@ -21,9 +25,11 @@ export const PALETTE: Record<string, string> = {
   V: '#b48fe6', // violet, from light to dark
   v: '#8a63c4',
   p: '#5b4190',
+  P: '#38275f',
   t: '#bd8655', // leather, from light to dark
   b: '#8a5a3c',
   B: '#543328',
   c: '#8fd8f0', // water and glass
   C: '#3f86c4',
+  e: '#2b5590',
 };

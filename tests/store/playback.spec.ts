@@ -21,6 +21,11 @@ describe('fight playback', () => {
     ['attack', { enemyState: { moveIndex: 2 } }],
     ['rest', { enemy: 'bat', enemyState: { moveIndex: 2 } }],
     ['attack', { upgrades: { adrenaline: 1 }, character: { hp: 20 } }],
+    ['attack', { classId: 'mage', enemy: 'golem', playerState: { charges: 2 } }],
+    ['special', { classId: 'mage', enemy: 'golem', playerState: { charges: 5 } }],
+    ['special', { classId: 'rogue', enemy: 'cultist' }],
+    ['rest', { enemy: 'spider' }],
+    ['rest', { enemy: 'necromancer', enemyState: { hp: 50, moveIndex: 3 } }],
   ])('%s ends with the same numbers as the rules (%#)', async (action, setup) => {
     const before = startFight(setup);
     const { run: after, events } = act(before, action);
@@ -39,10 +44,12 @@ describe('fight playback', () => {
     expect(last.phase.fight.enemy).toMatchObject({
       hp: after.phase.fight.enemy.hp,
       guard: after.phase.fight.enemy.guard,
+      strength: after.phase.fight.enemy.strength,
     });
     expect(last.phase.fight.player).toMatchObject({
       stamina: after.phase.fight.player.stamina,
       stored: after.phase.fight.player.stored,
+      charges: after.phase.fight.player.charges,
       weaken: after.phase.fight.player.weaken,
     });
   });

@@ -1,27 +1,44 @@
 import { expect, test } from 'vitest';
 
-import { autoplay } from './autoplay';
+import { autoplay, playToEnd } from './autoplay';
 
-import type { ActionId, Choice, RunState } from '@/engine';
+import { CLASSES } from '@/content/classes';
+import { FLOORS } from '@/content/floors';
+import { RULES } from '@/content/rules';
+import type { ActionId, Choice, ClassId, RunState } from '@/engine';
 import { applyChoice, createRun, getActions, getEventChoices, getReachableChambers } from '@/engine';
 import { nextInt, pickOne } from '@/engine/rng';
 
-test('the automatic strategy finishes every run and can both win and lose', () => {
-  const reports = Array.from({ length: 1000 }, (_, seed) => autoplay(seed));
-  const wins = reports.filter(({ run }) => run.phase.type === 'victory').length;
+const CLASS_IDS = Object.keys(CLASSES) as ClassId[];
+const BOSSES = FLOORS.map(({ boss }) => boss as string);
+
+test.each(CLASS_IDS)('the automatic strategy finishes every run as the %s', (classId) => {
+  const reports = Array.from({ length: 1000 }, (_, seed) => autoplay(classId, seed));
   const fights = reports.flatMap((report) => report.fights);
-  const average = (list: typeof fights) => (list.reduce((sum, { turns }) => sum + turns, 0) / list.length).toFixed(1);
-  console.info(
-    `Knight, floor 1: ${((wins / reports.length) * 100).toFixed(1)}% wins, ` +
-      `regular fights ${average(fights.filter(({ enemyId }) => enemyId !== 'slimeKing'))} turns, ` +
-      `boss ${average(fights.filter(({ enemyId }) => enemyId === 'slimeKing'))} turns`,
+  const percent = (count: number) => `${((count / reports.length) * 100).toFixed(1)}%`;
+  const average = (list: typeof fights) =>
+    list.length === 0 ? '–' : (list.reduce((sum, { turns }) => sum + turns, 0) / list.length).toFixed(1);
+
+  const won = reports.filter(({ run }) => run.phase.type === 'victory');
+  const cleared = BOSSES.map((_, i) =>
+    reports.filter(({ run }) => won.some((w) => w.run === run) || run.floor > i + 1),
   );
-  expect(wins).toBeGreaterThan(0);
-  expect(wins).toBeLessThan(reports.length);
+  console.info(
+    [
+      `${CLASSES[classId].name}: ${percent(won.length)} wins`,
+      ...BOSSES.map((boss, i) => {
+        const regular = fights.filter(({ floor, enemyId }) => floor === i + 1 && enemyId !== boss);
+        const bossFights = fights.filter(({ enemyId }) => enemyId === boss);
+        return `  floor ${i + 1}: cleared by ${percent(cleared[i].length)}, regular fights ${average(regular)} turns, boss ${average(bossFights)} turns`;
+      }),
+    ].join('\n'),
+  );
+  expect(cleared[0].length).toBeGreaterThan(0);
+  expect(won.length).toBeLessThan(reports.length);
 });
 
 test('random choices never break the rules', () => {
-  for (let seed = 0; seed < 1000; seed++) {
+  for (let seed = 0; seed < 1500; seed++) {
     const rng = { seed: seed + 50_000, position: 0 };
     const pick = (run: RunState): Choice => {
       expectValid(run);
@@ -46,14 +63,18 @@ test('random choices never break the rules', () => {
           throw new Error('The run is over');
       }
     };
-    autoplay(seed, pick);
+    const start = createRun(CLASS_IDS[seed % CLASS_IDS.length], seed);
+    // Random choices rarely get far, so two thirds of the runs start on a later floor.
+    start.floor = 1 + (Math.floor(seed / CLASS_IDS.length) % FLOORS.length);
+    playToEnd(start, pick);
   }
 });
 
 test('the same seed and choices give the same run, also when it is saved and loaded at every step', () => {
-  for (let seed = 0; seed < 50; seed++) {
-    const { run: expected, choices } = autoplay(seed);
-    let run = createRun('knight', seed);
+  for (let seed = 0; seed < 60; seed++) {
+    const classId = CLASS_IDS[seed % CLASS_IDS.length];
+    const { run: expected, choices } = autoplay(classId, seed);
+    let run = createRun(classId, seed);
     for (const choice of choices) run = applyChoice(JSON.parse(JSON.stringify(run)), choice).run;
     expect(run).toEqual(expected);
   }
@@ -72,6 +93,7 @@ function expectValid({ character, phase }: RunState): void {
       (phase.fight.enemy.hp > 0 &&
         phase.fight.player.stamina >= 0 &&
         phase.fight.player.stamina <= character.maxStamina &&
-        phase.fight.player.stored <= 30));
+        phase.fight.player.stored <= RULES.retaliateLimit &&
+        phase.fight.player.charges <= RULES.maxCharges));
   if (!valid) throw new Error(`Invalid state: ${JSON.stringify({ character, phase })}`);
 }

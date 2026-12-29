@@ -2,8 +2,10 @@
   <ion-page>
     <ion-content>
       <main class="page">
-        <BackButton />
-        <h1>Choose your class</h1>
+        <header>
+          <BackButton />
+          <h1>Choose your class</h1>
+        </header>
         <ChoiceCard
           v-for="(definition, id) in CLASSES"
           :key="id"
@@ -11,21 +13,22 @@
           :selected="selected === id"
           @click="selected = id"
         >
-          <span class="top">
-            <CharacterSprite :name="id" :scale="3" />
-            <span>
-              <span class="display">{{ definition.name }}</span>
-              <span class="stats">
-                <span>HP: {{ definition.hp }}</span>
-                <span>Attack damage: {{ definition.attack }}</span>
-                <span>Block: {{ definition.block }}%</span>
-              </span>
+          <CharacterSprite :name="id" />
+          <span>
+            <span class="display">{{ definition.name }}</span>
+            <span class="stats">
+              <span>HP: {{ definition.hp }}</span>
+              <span>Block: {{ definition.block }}%</span>
+              <span>Attack damage: {{ definition.attack }}</span>
             </span>
           </span>
-          <span class="special"
-            ><b>{{ SPECIALS[definition.special].name }}:</b> {{ SPECIALS[definition.special].description }}</span
-          >
         </ChoiceCard>
+        <!-- All of them share one place, so that the page keeps its height when another class is selected. -->
+        <div class="specials" aria-live="polite">
+          <p v-for="(definition, id) in CLASSES" :key="id" :class="{ shown: selected === id }">
+            <b>{{ SPECIALS[definition.special].name }}</b><br />{{ SPECIALS[definition.special].description }}
+          </p>
+        </div>
         <ion-button class="start" expand="block" @click="start">Start as {{ CLASSES[selected].name }}</ion-button>
       </main>
     </ion-content>
@@ -68,30 +71,65 @@ async function confirmReplacing(): Promise<boolean> {
 </script>
 
 <style scoped>
-h1 {
-  margin-bottom: 1.25rem;
+main {
+  gap: 0.75rem;
+}
+
+header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+header :deep(.back) {
+  margin: 0;
 }
 
 .class-card {
-  margin-bottom: 0.75rem;
-}
+  --pixel: 0.125rem;
 
-.top {
   display: flex;
   gap: 1.25rem;
   align-items: center;
 }
 
+/* Tall phones have space for larger pictures. */
+@media (min-height: 800px) {
+  .class-card {
+    --pixel: 0.1875rem;
+  }
+}
+
 .stats {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+}
+
+.specials {
   display: grid;
 }
 
-.special {
-  display: block;
-  margin-top: 0.75rem;
+.specials p {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.specials .shown {
+  visibility: visible;
 }
 
 .start {
   margin-top: auto;
+}
+
+@media (max-height: 700px) {
+  main {
+    gap: 0.5rem;
+  }
+
+  .class-card {
+    padding-block: 0.625rem;
+  }
 }
 </style>

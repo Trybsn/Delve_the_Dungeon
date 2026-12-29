@@ -4,8 +4,7 @@
  */
 import { Canvas } from './draw.mjs';
 
-const ICONS = {
-  // Status effects
+const STATUSES = {
   guard: `
 gggggggggg
 gccccCCCCs
@@ -72,8 +71,10 @@ rrYYyyYYrr
 rrYyyyyYrr
 .rYyyyyYr.
 ..rYyyYr..`,
+};
 
-  // Common upgrades
+const UPGRADES = {
+  // Common
   vitality: `
 .rrr..rrr.
 rrwrrrrrrr
@@ -152,7 +153,7 @@ rwwrrrrwwr
 .rwwwwwwr.
 ..rrrrrr..`,
 
-  // Uncommon upgrades
+  // Uncommon
   mastery: `
 ....VV....
 ....VV....
@@ -265,13 +266,17 @@ hgggggggss
 .gggs.ggs.`,
 };
 
-export const EFFECT_SPRITES = Object.fromEntries(
-  Object.entries(ICONS).map(([name, text]) => [
-    name,
-    () => {
-      const c = new Canvas(12);
-      c.part((p) => p.stamp(1, 1, text.trim().split('\n')));
-      return c;
-    },
-  ]),
-);
+const toSprites = (icons) =>
+  Object.fromEntries(
+    Object.entries(icons).map(([name, text]) => [
+      name,
+      () => {
+        const c = new Canvas(12);
+        c.part((p) => p.stamp(1, 1, text.trim().split('\n')));
+        return c;
+      },
+    ]),
+  );
+
+export const STATUS_SPRITES = toSprites(STATUSES);
+export const UPGRADE_SPRITES = toSprites(UPGRADES);

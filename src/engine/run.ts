@@ -87,9 +87,7 @@ function winFight(run: RunState, fight: FightState, events: GameEvent[]): void {
   healAfterFight(run, events);
 
   if (fight.enemyId === FLOORS[run.floor - 1].boss) {
-    // Prototype: the first boss ends the run. Boss rewards and the next floors will start here.
-    run.phase = { type: 'victory' };
-    events.push({ type: 'victory' });
+    finishFloor(run, events);
     return;
   }
 
@@ -97,6 +95,22 @@ function winFight(run: RunState, fight: FightState, events: GameEvent[]): void {
   run.character.xp += xp;
   events.push({ type: 'xpGained', amount: xp });
   levelUpOrReturnToMap(run, events);
+}
+
+/** Beating a boss heals to full. The boss reward will be offered here, before the next floor. */
+function finishFloor(run: RunState, events: GameEvent[]): void {
+  if (run.floor === FLOORS.length) {
+    run.phase = { type: 'victory' };
+    events.push({ type: 'victory' });
+    return;
+  }
+  const { character } = run;
+  events.push({ type: 'healed', target: 'player', amount: healCharacter(character, character.maxHp) });
+  run.floor += 1;
+  run.map = generateMap(run.rng);
+  run.visited = [];
+  run.phase = { type: 'map' };
+  events.push({ type: 'floorReached', floor: run.floor });
 }
 
 /** Resolves one level at a time. It is called again after each chosen upgrade. */

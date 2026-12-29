@@ -47,7 +47,7 @@ The main decision is when to be greedy with an extra attack, and when to rest ea
 
 - Attacks show an icon and the exact damage before blocking, for example `⚔ 12`.
 - Other moves show an icon for their type (guard, buff, debuff, charging, healing) without exact numbers.
-- An attack with an extra effect, such as a poisonous bite, counts as an attack.
+- An attack with an extra effect, such as a poisonous bite, counts as an attack. Its explanation only names Poison or Burn. The icon of the status explains what it does.
 - If something changes the damage of a shown attack, the number updates immediately **(call)**.
 
 ### Enemy guard
@@ -134,7 +134,7 @@ Drain Bite heals the Bat for half of the damage the player actually takes.
 
 | Enemy | HP | Pattern |
 |---|---|---|
-| Skeleton | 32 | Guard 60% → Skull Splitter 14 → Bone Slash 8 |
+| Skeleton | 32 | Guard 60% → Skull Splitter 14 → Axe Swing 8 |
 | Spider | 26 | Venom Bite 5 (Poison: 2 damage, 3 turns) → Pounce 8 → Web (removes 1 stamina) |
 | Cultist | 28 | Ritual (+3 Strength) → Dark Bolt 6 → Dark Bolt 6 |
 

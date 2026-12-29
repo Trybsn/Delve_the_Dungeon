@@ -5,16 +5,16 @@ import { ENEMIES } from '@/content/enemies';
 import { EVENTS } from '@/content/events';
 import { FLOORS } from '@/content/floors';
 import { UPGRADES } from '@/content/upgrades';
-import { CHARACTER_SPRITES } from '@/sprites/characters';
+import { CHARACTER_SPRITES, PORTRAITS } from '@/sprites/characters';
 import { EFFECT_SPRITES } from '@/sprites/effects';
 import { EVENT_SPRITES } from '@/sprites/events';
 import { ICONS } from '@/sprites/icons';
 import { PALETTE } from '@/sprites/palette';
 
-function expectSprite(rows: string[], size: number): void {
-  expect(rows).toHaveLength(size);
+function expectSprite(rows: string[], width: number, height = width): void {
+  expect(rows).toHaveLength(height);
   for (const row of rows) {
-    expect(row).toHaveLength(size);
+    expect(row).toHaveLength(width);
     for (const color of row) if (color !== '.') expect(PALETTE).toHaveProperty(color);
   }
 }
@@ -25,8 +25,11 @@ describe('sprites', () => {
   });
 
   it.each(Object.entries(CHARACTER_SPRITES))('%s has the right size and only known colours', (name, rows) => {
-    expectSprite(rows, FLOORS.some(({ boss }) => boss === name) ? 48 : 32);
+    if (name === FLOORS.at(-1)!.boss) expectSprite(rows, 94, 64);
+    else expectSprite(rows, FLOORS.some(({ boss }) => boss === name) ? 48 : 32);
   });
+
+  it.each(Object.entries(PORTRAITS))('the portrait of the %s fills its box', (_, rows) => expectSprite(rows, 16));
 
   it('has a picture for every event', () => {
     expect(Object.keys(EVENT_SPRITES).sort()).toEqual(Object.keys(EVENTS).sort());

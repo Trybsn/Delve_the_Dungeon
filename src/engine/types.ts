@@ -5,9 +5,21 @@
  * All percentages are whole numbers (70 means 70%), which keeps damage calculations exact.
  */
 
-export type ClassId = 'knight';
-export type SpecialId = 'retaliate';
-export type EnemyId = 'slime' | 'bat' | 'goblin' | 'slimeKing';
+export type ClassId = 'knight' | 'mage' | 'rogue';
+export type SpecialId = 'retaliate' | 'arcaneBlast' | 'backstab';
+export type EnemyId =
+  | 'slime'
+  | 'bat'
+  | 'goblin'
+  | 'slimeKing'
+  | 'skeleton'
+  | 'spider'
+  | 'cultist'
+  | 'necromancer'
+  | 'golem'
+  | 'wraith'
+  | 'darkKnight'
+  | 'dragon';
 export type UpgradeId =
   | 'vitality'
   | 'might'
@@ -209,6 +221,8 @@ export interface FightState {
     stamina: number;
     /** Damage stored for Retaliate. */
     stored: number;
+    /** Charges for Arcane Blast. */
+    charges: number;
     /** The number of coming actions that are weakened. */
     weaken: number;
     poison: StatusEffect | null;
@@ -261,9 +275,10 @@ export type GameEvent =
   | { type: 'healed'; target: Side; amount: number }
   | { type: 'staminaChanged'; amount: number }
   | { type: 'damageStored'; amount: number }
+  | { type: 'chargesGained'; amount: number }
   | { type: 'guardStarted'; percent: number }
   | { type: 'guardEnded' }
-  | { type: 'statusApplied'; target: Side; status: 'poison' | 'burn' | 'weaken'; turns: number }
+  | { type: 'statusApplied'; target: Side; status: 'poison' | 'burn' | 'weaken'; damage?: number; turns: number }
   | { type: 'strengthGained'; amount: number }
   | { type: 'fightWon' }
   | { type: 'xpGained'; amount: number }
@@ -271,6 +286,7 @@ export type GameEvent =
   | { type: 'upgradeGained'; upgradeId: UpgradeId }
   | { type: 'statsChanged'; change: StatChange }
   | { type: 'eventOutcome'; outcomeIndex: number }
+  | { type: 'floorReached'; floor: number }
   | { type: 'victory' }
   | { type: 'defeat' };
 

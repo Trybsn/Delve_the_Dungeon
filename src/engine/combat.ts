@@ -48,6 +48,7 @@ export function createFight(run: RunState, enemyId: EnemyId, elite: boolean): Fi
     player: {
       stamina: run.character.maxStamina,
       stored: 0,
+      charges: 0,
       weaken: 0,
       poison: null,
       burn: null,
@@ -115,27 +116,45 @@ export function getActions(run: RunState, fight: FightState): Record<ActionId, A
 }
 
 function getSpecialInfo(run: RunState, fight: FightState): ActionInfo {
+  const { character } = run;
+  const { player } = fight;
   switch (CLASSES[run.character.classId].special) {
     case 'retaliate': {
-      const available = fight.player.stored >= 1;
-      return {
-        action: 'special',
-        staminaCost: 0,
-        damage: specialDamage(run, fight, fight.player.stored),
-        available,
-        ...(available ? {} : { reason: 'No stored damage' }),
-      };
+      const reason = player.stored < 1 ? 'No stored damage' : undefined;
+      return specialInfo(0, specialDamage(run, fight, player.stored), reason);
+    }
+    case 'arcaneBlast': {
+      const reason = player.charges < RULES.minCharges ? `Needs ${RULES.minCharges} charges` : undefined;
+      return specialInfo(0, specialDamage(run, fight, character.attack * player.charges), reason);
+    }
+    case 'backstab': {
+      const cost = RULES.backstabCost;
+      const isAttacked = currentMove(fight).type === 'attack';
+      const reason = isAttacked ? 'Enemy is attacking' : player.stamina < cost ? 'Not enough stamina' : undefined;
+      const base = (character.attack * RULES.backstabPercent) / 100;
+      return specialInfo(cost, specialDamage(run, fight, base, true), reason);
     }
   }
+}
+
+function specialInfo(staminaCost: number, damage: number, reason?: string): ActionInfo {
+  return { action: 'special', staminaCost, damage, available: reason === undefined, reason };
 }
 
 // --- Damage calculation ---
 
 /** Fixed bonuses are already in `base`. Percentages are whole numbers, so only the last step rounds. */
-function playerDamage(run: RunState, fight: FightState, base: number, bonusPercent: number): number {
+function playerDamage(
+  run: RunState,
+  fight: FightState,
+  base: number,
+  bonusPercent: number,
+  ignoresGuard = false,
+): number {
   const weaken = fight.player.weaken > 0 ? RULES.weakenPercent : 0;
   // Guard is multiplied by 100 to keep it whole when only a part of it is ignored.
-  const guard = fight.enemy.guard * (100 - Math.min(getPassives(run).guardIgnoredPercent, 100));
+  const ignoredPercent = ignoresGuard ? 100 : Math.min(getPassives(run).guardIgnoredPercent, 100);
+  const guard = fight.enemy.guard * (100 - ignoredPercent);
   return Math.round((base * (100 + bonusPercent) * (100 - weaken) * (10000 - guard)) / 100_000_000);
 }
 
@@ -149,8 +168,8 @@ function attackDamage(run: RunState, fight: FightState): number {
   return playerDamage(run, fight, base, enemyIsLow ? passives.finisherPercent : 0);
 }
 
-function specialDamage(run: RunState, fight: FightState, base: number): number {
-  return playerDamage(run, fight, base, getPassives(run).specialPercent);
+function specialDamage(run: RunState, fight: FightState, base: number, ignoresGuard = false): number {
+  return playerDamage(run, fight, base, getPassives(run).specialPercent, ignoresGuard);
 }
 
 function enemyAttackDamage(fight: FightState, moveDamage: number, block: number): number {
@@ -200,9 +219,13 @@ function playerActs(run: RunState, fight: FightState, info: ActionInfo, events: 
     case 'attack':
       damageEnemy(run, fight, info.damage ?? 0, 'attack', events);
       player.attacksMade += 1;
+      if (CLASSES[run.character.classId].special === 'arcaneBlast') gainCharge(fight, events);
       break;
     case 'special':
-      useSpecial(run, fight, info, events);
+      // Each of these belongs to one class, and is always 0 for the others.
+      player.stored = 0;
+      player.charges = 0;
+      damageEnemy(run, fight, info.damage ?? 0, 'special', events);
       break;
     case 'rest':
       changeStamina(run, fight, info.staminaGain ?? 0, events);
@@ -220,13 +243,10 @@ function playerActs(run: RunState, fight: FightState, info: ActionInfo, events: 
   player.restedLastTurn = info.action === 'rest';
 }
 
-function useSpecial(run: RunState, fight: FightState, info: ActionInfo, events: GameEvent[]): void {
-  switch (CLASSES[run.character.classId].special) {
-    case 'retaliate':
-      fight.player.stored = 0;
-      damageEnemy(run, fight, info.damage ?? 0, 'special', events);
-      break;
-  }
+function gainCharge(fight: FightState, events: GameEvent[]): void {
+  if (fight.player.charges >= RULES.maxCharges) return;
+  fight.player.charges += 1;
+  events.push({ type: 'chargesGained', amount: 1 });
 }
 
 function enemyActs(run: RunState, fight: FightState, defending: boolean, events: GameEvent[]): FightResult {
@@ -291,7 +311,7 @@ function enemyAttacks(
     const turns = effect ? turnsOnPlayer(run, effect.turns) : 0;
     if (effect && turns > 0) {
       player[status] = { damage: effect.damage, turns };
-      events.push({ type: 'statusApplied', target: 'player', status, turns });
+      events.push({ type: 'statusApplied', target: 'player', status, damage: effect.damage, turns });
     }
   }
 
