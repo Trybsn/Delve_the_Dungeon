@@ -49,8 +49,8 @@
 </template>
 
 <script setup lang="ts">
-import { IonContent, IonPage, useIonRouter } from '@ionic/vue';
-import { computed, ref, watch } from 'vue';
+import { IonContent, IonPage, onIonViewWillEnter, onIonViewWillLeave, useIonRouter } from '@ionic/vue';
+import { computed, ref, watch, watchEffect } from 'vue';
 
 import EndPhase from './run/EndPhase.vue';
 import EventPhase from './run/EventPhase.vue';
@@ -78,6 +78,14 @@ const mapOpen = ref(false);
 const run = computed(() => playback.run.value ?? store.run);
 /** Between chambers, the map is the screen itself. After a boss, the next floor has a new one. */
 const hasMap = computed(() => ['fight', 'event', 'upgrade'].includes(run.value?.phase.type ?? ''));
+
+/** The look of the floor is on the root element, because the map and the alerts are outside this page. */
+const isShown = ref(false);
+onIonViewWillEnter(() => (isShown.value = true));
+onIonViewWillLeave(() => (isShown.value = false));
+watchEffect(() => {
+  document.documentElement.dataset.floor = String((isShown.value && run.value?.floor) || 1);
+});
 
 async function choose(choice: Choice): Promise<void> {
   const before = store.run;

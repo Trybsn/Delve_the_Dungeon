@@ -1,6 +1,6 @@
 <template>
   <section class="end">
-    <WallScene class="end-scene">
+    <WallScene class="end-scene" :floor="run.floor">
       <CharacterSprite :name="run.character.classId" :scale="4" :class="{ fallen: !won }" />
     </WallScene>
     <h1>{{ won ? `The ${lastBoss} has fallen` : 'Your run ends here' }}</h1>

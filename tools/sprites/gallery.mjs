@@ -1,5 +1,5 @@
 /**
- * Writes every class, enemy, event, status effect, upgrade, Special change and relic to gallery/ as an enlarged PNG, together with one
+ * Writes every class, enemy, event, status effect, upgrade, Special change, relic, wall, ground and piece of scenery to gallery/ as an enlarged PNG, together with one
  * page that shows them all. The folder is only for looking at the sprites. The game doesn't use it.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,10 +13,10 @@ const BACKGROUND = '#2e2850'; // the wall of the dungeon, as in the game
 const MARGIN = 2;
 
 /** slimeKing → Slime King */
-const toName = (id) => (id[0].toUpperCase() + id.slice(1)).replace(/([A-Z])/g, ' $1').trim();
+const toName = (id) => (id[0].toUpperCase() + id.slice(1)).replace(/([A-Z]|\d)/g, ' $1').trim();
 const toFile = (...parts) => parts.join(' ').toLowerCase().replaceAll(' ', '-');
 
-export function writeGallery({ classes, enemies, events, statuses, upgrades, specialChanges, relics }) {
+export function writeGallery({ classes, enemies, events, statuses, upgrades, specialChanges, relics, scenes, rooms }) {
   const sections = [
     { title: 'Classes', folder: 'classes', scale: 10, sprites: classes },
     // The floor comes first in the file name, so that a file manager shows them in the order of the game.
@@ -33,6 +33,8 @@ export function writeGallery({ classes, enemies, events, statuses, upgrades, spe
     { title: 'Upgrades', folder: 'upgrades', scale: 20, sprites: upgrades },
     { title: 'Changes to the Special', folder: 'special-changes', scale: 20, sprites: specialChanges },
     { title: 'Relics', folder: 'relics', scale: 20, sprites: relics },
+    { title: 'Walls and grounds', folder: 'scenes', scale: 6, sprites: scenes },
+    { title: 'Scenery of the rooms', folder: 'rooms', scale: 6, sprites: rooms },
   ];
 
   let html = '';

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 
 import { ENEMIES } from '../../src/content/enemies';
 import { EVENTS } from '../../src/content/events';
+import { FLOORS } from '../../src/content/floors';
 import { REWARDS } from '../../src/content/rewards';
 import { UPGRADES } from '../../src/content/upgrades';
 import type { Phase, RunState } from '../../src/engine/types';
@@ -154,6 +155,39 @@ async function changeRun(page: Page, change: Partial<RunState>): Promise<void> {
 }
 const showPhase = (page: Page, phase: Phase) => changeRun(page, { phase });
 
+// These tests use the production build, and it is only published if they pass.
+test('the dev menu is not part of the published game', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('response', async (response) => {
+    if (response.url().endsWith('.js')) scripts.push(await response.text().catch(() => ''));
+  });
+  await startRun(page, 1);
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.dev-tab, .dev-menu')).toHaveCount(0);
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(scripts.filter((script) => /dev-menu|dev-tab|DevMenu/.test(script))).toEqual([]);
+});
+
+test('every floor has its own look, and the menu always has the first one', async ({ page }) => {
+  await startRun(page, 1);
+  await page.locator('.room.open').first().click();
+  const lookOf = (selector: string) =>
+    page.locator(selector).evaluate((element) => getComputedStyle(element).backgroundImage);
+  const looks = new Set<string>();
+  for (const floor of [1, 2, 3]) {
+    await changeRun(page, { floor });
+    await expect(page.locator('html')).toHaveAttribute('data-floor', String(floor));
+    await expect(page.locator('.fight .torch')).toHaveCount(floor === 1 ? 0 : 1);
+    looks.add(await lookOf('.enemy'));
+  }
+  expect(looks.size).toBe(3);
+
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Leave' }).click();
+  await expect(page).toHaveURL(/\/menu$/);
+  await expect(page.locator('html')).toHaveAttribute('data-floor', '1');
+});
+
 /** Replaces parts of the current fight, to test states that are rare in a normal game. */
 async function changeFight(
   page: Page,
@@ -231,6 +265,40 @@ test('beating a boss gives a reward and opens the next floor with full HP', asyn
   // The message fits on its line, so the map is where it was on floor 1.
   expect(await page.locator('.result .effects').evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(24);
   expect(await page.locator('.map').boundingBox()).toEqual(before);
+});
+
+test('normal fights share the scenery of the floor, bosses have their own, and it covers no text', async ({ page }) => {
+  await startRun(page, 1);
+  await page.locator('.room.open').first().click();
+  for (const [width, height] of [
+    [360, 640],
+    [412, 915],
+    [1366, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const [index, { enemies, boss }] of FLOORS.entries()) {
+      for (const enemyId of [...enemies, boss]) {
+        const room = enemyId === boss ? boss : `floor${index + 1}`;
+        await changeFight(page, { moveIndex: 0, strength: 2 }, {}, { enemyId }, { floor: index + 1 });
+        await expect(page.locator(`.scenery.${room}`)).toHaveCount(2);
+        // The scenery ignores the pointer, except during this check.
+        const covered = await page.evaluate(() => {
+          const pieces = [...document.querySelectorAll<HTMLElement>('.scenery i')];
+          pieces.forEach((element) => (element.style.pointerEvents = 'auto'));
+          const texts = document.querySelectorAll(
+            '.fighter h2, .stat-bar, .statuses button, .stamina, .intent, .message',
+          );
+          const result = [...texts].filter((element) => {
+            const { x, y, width: w, height: h } = element.getBoundingClientRect();
+            return !!document.elementFromPoint(x + w / 2, y + h / 2)?.closest('.scenery');
+          });
+          pieces.forEach((element) => (element.style.pointerEvents = ''));
+          return result.map((element) => element.className || element.textContent);
+        });
+        expect(covered, `${enemyId} at ${width}×${height}`).toEqual([]);
+      }
+    }
+  }
 });
 
 test('beating the Dragon wins the run', async ({ page }) => {

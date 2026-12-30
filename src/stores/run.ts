@@ -17,6 +17,8 @@ export const useRunStore = defineStore('run', () => {
   const run = shallowRef<RunState | null>(null);
   /** There is a saved run that can't be continued. */
   const isSaveDamaged = ref(false);
+  /** The run was opened with the dev menu. It is never saved, so the player's own run and results stay. */
+  const isTrial = ref(false);
 
   const isOver = computed(() => run.value?.phase.type === 'victory' || run.value?.phase.type === 'defeat');
   const canContinue = computed(() => run.value !== null && !isOver.value);
@@ -25,10 +27,12 @@ export const useRunStore = defineStore('run', () => {
     const loaded = await loadRun();
     run.value = loaded.run;
     isSaveDamaged.value = loaded.isDamaged;
+    isTrial.value = false;
   }
 
   /** During a fight, the save keeps the state from its start. A finished run can't be continued. */
   function save({ phase }: RunState): void {
+    if (isTrial.value) return;
     if (phase.type === 'fight' && phase.fight.turn > 0) return;
     saveRun(isOver.value ? null : run.value);
   }
@@ -36,7 +40,13 @@ export const useRunStore = defineStore('run', () => {
   function start(classId: ClassId): void {
     run.value = createRun(classId, randomSeed());
     isSaveDamaged.value = false;
+    isTrial.value = false;
     save(run.value);
+  }
+
+  function startTrial(trial: RunState): void {
+    run.value = trial;
+    isTrial.value = true;
   }
 
   /** Applies a choice and returns what happened, so that the screen can show it. */
@@ -45,9 +55,10 @@ export const useRunStore = defineStore('run', () => {
     const result = applyChoice(run.value, choice);
     run.value = result.run;
     save(result.run);
-    if (choice.type === 'enterChamber' || result.run.phase.type === 'victory') useResultsStore().record(result.run);
+    const isProgress = choice.type === 'enterChamber' || result.run.phase.type === 'victory';
+    if (isProgress && !isTrial.value) useResultsStore().record(result.run);
     return result.events;
   }
 
-  return { run, isSaveDamaged, isOver, canContinue, load, start, choose };
+  return { run, isSaveDamaged, isTrial, isOver, canContinue, load, start, startTrial, choose };
 });

@@ -106,7 +106,7 @@ const corridors = computed(() => {
 }
 
 .edge line {
-  stroke: #151125;
+  stroke: var(--shade);
   stroke-width: 1.375rem;
 }
 

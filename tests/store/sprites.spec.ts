@@ -9,9 +9,10 @@ import { SPECIAL_CHANGES } from '@/content/specialChanges';
 import { UPGRADES } from '@/content/upgrades';
 import { CHARACTER_SPRITES, PORTRAITS } from '@/sprites/characters';
 import { EFFECT_SPRITES } from '@/sprites/effects';
-import { EVENT_SPRITES } from '@/sprites/events';
+import { EVENT_SPRITES, TORCHES } from '@/sprites/events';
 import { ICONS } from '@/sprites/icons';
 import { PALETTE } from '@/sprites/palette';
+import { ROOM_PIECES } from '@/sprites/rooms';
 
 function expectSprite(rows: string[], width: number, height = width): void {
   expect(rows).toHaveLength(height);
@@ -36,6 +37,18 @@ describe('sprites', () => {
   it('has a picture for every event', () => {
     expect(Object.keys(EVENT_SPRITES).sort()).toEqual(Object.keys(EVENTS).sort());
     for (const rows of Object.values(EVENT_SPRITES)) expectSprite(rows, 32);
+  });
+
+  it('has a picture for every piece of scenery', () => {
+    for (const { src, width, height } of Object.values(ROOM_PIECES)) {
+      expect(src).toMatch(/\.png$/);
+      expect(Math.min(width, height)).toBeGreaterThan(0);
+    }
+  });
+
+  it('has a torch for every floor', () => {
+    expect(Object.keys(TORCHES)).toEqual(FLOORS.map((_, i) => String(i + 1)));
+    for (const rows of Object.values(TORCHES)) expectSprite(rows, 16, 24);
   });
 
   it('has an icon for every status effect, upgrade, relic and Special change', () => {

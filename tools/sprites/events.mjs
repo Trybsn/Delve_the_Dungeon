@@ -526,7 +526,13 @@ export const EVENT_SPRITES = {
   cursedIdol,
   trainingDummy,
 };
-export const TORCH = () =>
-  torch()
-    .toRows()
-    .map((row) => row.slice(0, 16));
+const TORCH = torch()
+  .toRows()
+  .map((row) => row.slice(0, 16));
+
+/** The same torch with another fire. The flame ends where the holder starts, in row 9. */
+const withFire = (colors) =>
+  TORCH.map((row, y) => (y < 9 ? row.replace(/[RrYyw]/g, (color) => colors['RrYyw'.indexOf(color)]) : row));
+
+/** The torches of each floor: a normal fire, green fire in the crypt, and a low, dark one between the embers. */
+export const TORCHES = { 1: TORCH, 2: withFire('DdlLw'), 3: withFire('ARrfy') };

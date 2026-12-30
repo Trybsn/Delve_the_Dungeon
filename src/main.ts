@@ -33,6 +33,7 @@ import '@fontsource/jersey-10/latin-400.css';
 
 /* Theme variables */
 import './theme/variables.css';
+import './theme/floors.css';
 
 async function start(): Promise<void> {
   const app = createApp(App).use(createPinia()).use(IonicVue, { mode: 'md' });

@@ -1,7 +1,7 @@
 <template>
   <section class="event">
     <div class="intro">
-      <WallScene class="picture"><PixelSprite :rows="EVENT_SPRITES[eventId]" /></WallScene>
+      <WallScene class="picture" :floor="run.floor"><PixelSprite :rows="EVENT_SPRITES[eventId]" /></WallScene>
       <div>
         <h1>{{ EVENTS[eventId].name }}</h1>
         <p>{{ EVENTS[eventId].text }}</p>

@@ -11,5 +11,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["tests/**/*.ts", "playwright.config.ts"]
+  "include": ["src/vite-env.d.ts", "tests/**/*.ts", "playwright.config.ts"]
 }

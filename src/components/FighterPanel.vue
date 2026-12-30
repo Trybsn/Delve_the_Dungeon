@@ -1,5 +1,7 @@
 <template>
   <div class="fighter" :class="side">
+    <!-- Scenery behind the fighter. It doesn't take any space. -->
+    <slot name="behind" />
     <div class="above"><slot name="above" /></div>
     <div class="info">
       <h2>{{ name }}</h2>
@@ -28,6 +30,7 @@
         {{ effects.float.text }}
       </span>
     </div>
+    <slot name="front" />
   </div>
 </template>
 
@@ -100,13 +103,22 @@ defineProps<{
   display: none;
 }
 
+/* In front of the scenery. The outline keeps the text readable on everything that can be behind it. */
 .info {
+  position: relative;
+  z-index: 1;
   grid-area: info;
+  text-shadow: var(--text-outline);
 }
 
 /* The enemy's name, HP and statuses sit next to its sprite. */
 .enemy .info {
   text-align: end;
+}
+
+/* The scenery is placed in it. */
+.enemy {
+  position: relative;
 }
 
 .enemy .statuses {
@@ -116,6 +128,7 @@ defineProps<{
 .statuses :deep(.bubble) {
   max-width: min(15rem, 100%);
   text-align: start;
+  text-shadow: none;
 }
 
 .body {

@@ -1,7 +1,8 @@
 <template>
   <section class="fight">
-    <div class="stage" :class="{ wide }" :style="{ '--enemy-columns': columns, '--enemy-rows': rows }">
+    <div class="stage" :class="[room, { wide }]" :style="{ '--enemy-columns': columns, '--enemy-rows': rows }">
       <FighterPanel
+        class="dungeon-wall"
         side="enemy"
         :sprite="fight.enemyId"
         :elite="fight.elite"
@@ -11,6 +12,14 @@
         :statuses="getEnemyStatuses(fight, passives)"
         :effects="effects.enemy"
       >
+        <template #behind>
+          <RoomScenery :room="room" layer="back" />
+          <!-- Not on floor 1, and not in the final fight, which needs the whole wall. -->
+          <div v-if="run.floor > 1 && !wide" class="light"><WallTorch :floor="run.floor" /></div>
+        </template>
+        <template #front>
+          <RoomScenery :room="room" layer="front" />
+        </template>
         <template #above>
           <InfoTip :text="describeMove(intent.move, intent.damage, passives.guardReversed > 0)" align="end">
             <span class="tile intent" :class="intent.kind">
@@ -67,9 +76,11 @@ import { computed } from 'vue';
 
 import { getEnemyStatuses, getPlayerStatuses } from './fightTexts';
 
+import RoomScenery, { getRoom } from '@/components/RoomScenery.vue';
 import FighterPanel from '@/components/FighterPanel.vue';
 import InfoTip from '@/components/InfoTip.vue';
 import PixelIcon from '@/components/PixelIcon.vue';
+import WallTorch from '@/components/WallTorch.vue';
 import type { SideEffects } from '@/composables/useFightPlayback';
 import { CLASSES, SPECIALS } from '@/content/classes';
 import { ENEMIES } from '@/content/enemies';
@@ -91,6 +102,7 @@ const intent = computed(() => getIntent(run, fight));
 const passives = computed(() => getPassives(run));
 const rows = computed(() => CHARACTER_SPRITES[fight.enemyId].length);
 const columns = computed(() => CHARACTER_SPRITES[fight.enemyId][0].length);
+const room = computed(() => getRoom(fight.enemyId, run.floor));
 const wide = computed(() => columns.value > rows.value);
 
 /** Each button has space for two lines below its name, so a line holds up to two things. */
@@ -232,19 +244,48 @@ function act(action: ActionId): void {
 /* Both stand on the same floor. It starts behind the enemy, and the player is closer. */
 .stage {
   --floor: 2.25rem;
-  --room:
-    linear-gradient(transparent 0 calc(100% - var(--floor)), #383160 0 calc(100% - var(--floor) + 0.375rem), #2a2446 0),
-    var(--bricks) var(--wall);
+
+  position: relative;
+}
+
+/* Cuts off the light of the torch where the wall ends. */
+.light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* In the free corner next to the intent. Its size doesn't change with the fighters. */
+.torch {
+  --pixel: 0.1875rem;
+
+  top: 1.5rem;
+  left: 1.375rem;
 }
 
 .stage .enemy {
   flex: 1;
-  background: var(--room);
 }
 
 .stage .player {
   flex: 1;
-  background: #2a2446;
+  /* Continues the ground behind the enemy. */
+  background: var(--ground) 0 calc(0.375rem - var(--floor)) / 24rem 9rem;
+  image-rendering: var(--picture-rendering);
+}
+
+/* The wall without the cracks where the claw marks are. */
+.floor3 {
+  --bricks: var(--fight-bricks);
+}
+
+/* Above the slime and the ritual circle on the ground. The other enemies keep their HP bar next to the feet. */
+.slimeKing .enemy :deep(.info) {
+  margin-bottom: 0.5rem;
+}
+
+.necromancer .enemy :deep(.info) {
+  margin-bottom: 0.875rem;
 }
 
 .intent {
@@ -253,6 +294,14 @@ function act(action: ActionId): void {
   align-items: center;
   height: 3rem;
   padding: 0.375rem 0.75rem;
+}
+
+/* Lighter than a tile, because it is in front of the wall. */
+.intent {
+  background: var(--intent);
+  box-shadow:
+    inset 0 0.25rem 0 var(--intent-edge),
+    inset 0 -0.25rem 0 rgb(0 0 0 / 30%);
 }
 
 .intent.attack {
@@ -287,7 +336,7 @@ function act(action: ActionId): void {
 .pips i {
   flex: 0 1 0.75rem;
   height: 0.75rem;
-  background: #151125;
+  background: var(--shade);
   border: 0.125rem solid var(--stone-light);
 }
 

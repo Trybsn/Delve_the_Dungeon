@@ -1,0 +1,51 @@
+/*
+ * The looks of floors 2 and 3. Floor 1 and all screens outside a run use variables.css. RunPage names the floor
+ * on the root element, so that the map and the question before leaving a run have the same look.
+ */
+
+/* The crypt: dark bricks with moss, and green fire. */
+:root[data-floor='2'] {
+  --cellar: #12151f;
+  --ion-background-color-rgb: 18, 21, 31;
+  --wall: #1c2230;
+  --stone: #2c3547;
+  --stone-light: #52627a;
+  --bone-dim: #b3c0cf;
+  --shade: #0a0c12;
+
+  --bricks: url('../sprites/scenes/floor-2-wall.png') 0 0 / 12rem 9rem;
+  --ground: url('../sprites/scenes/floor-2-ground.png');
+  --ground-edge: #2a3344;
+  --intent: #4b5f80;
+  --intent-edge: #92a9cb;
+  --glow: 110 230 120;
+  --glow-near: 22%;
+  --glow-far: 10%;
+}
+
+/* Black marble with glowing cracks. Its torches are dim, so that the embers are the brightest thing on the wall. */
+:root[data-floor='3'] {
+  --cellar: #151217;
+  --ion-background-color-rgb: 21, 18, 23;
+  --wall: #242028;
+  --stone: #38323d;
+  --stone-light: #6f6775;
+  --bone-dim: #bdb4c0;
+  --shade: #0a080b;
+
+  --bricks: url('../sprites/scenes/floor-3-wall.png') 0 0 / 24rem 18rem;
+  --fight-bricks: url('../sprites/scenes/floor-3-fight-wall.png') 0 0 / 24rem 18rem;
+  --ground: url('../sprites/scenes/floor-3-ground.png');
+  --ground-edge: #4b4551;
+  --intent: #61566e;
+  --intent-edge: #a99db8;
+  --glow: 255 110 60;
+  --glow-near: 9%;
+  --glow-far: 4%;
+}
+
+:root:is([data-floor='2'], [data-floor='3']) {
+  --ground-edge-low: var(--shade);
+  /* The pictures have one pixel for each of theirs. */
+  --picture-rendering: pixelated;
+}

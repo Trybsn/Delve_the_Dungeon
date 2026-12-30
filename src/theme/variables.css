@@ -8,6 +8,8 @@
   --stone-light: #6a5f9c;
   --bone: #f3ead3;
   --bone-dim: #beb3d1;
+  /* Behind bars and corridors, and around the game on a computer. */
+  --shade: #151125;
 
   /* Torchlight marks what the player can do now. */
   --torch: #ffb545;
@@ -31,6 +33,26 @@
   /* A few bricks, drawn with pixels of 0.1875rem. Used on top of the colour of the wall. */
   --bricks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48' shape-rendering='crispEdges'%3E%3Cg fill='%23262144'%3E%3Cpath d='M4 8h14v1H4zM4 3h1v5H4zM42 16h15v1H42zM56 11h1v5h-1zM20 28h13v1H20zM20 23h1v5h-1zM33 28h7v1h-7zM50 40h12v1H50zM61 35h1v5h-1zM6 44h10v1H6zM6 39h1v5H6z'/%3E%3C/g%3E%3Cg fill='%23383160'%3E%3Cpath d='M5 3h13v1H5zM42 11h14v1H42zM21 23h12v1H21zM50 35h11v1H50zM7 39h9v1H7z'/%3E%3C/g%3E%3C/svg%3E")
     0 0 / 12rem 9rem;
+  /* The ground in front of the wall: a picture of 24rem × 9rem, and the line where it starts. */
+  --ground: linear-gradient(#2a2446, #2a2446);
+  --ground-edge: #383160;
+  --ground-edge-low: var(--ground-edge);
+  --picture-rendering: auto;
+
+  /* Around the text in front of a scene, in all 8 directions */
+  --text-outline:
+    0.125rem 0 var(--shade), -0.125rem 0 var(--shade), 0 0.125rem var(--shade), 0 -0.125rem var(--shade),
+    0.09375rem 0.09375rem var(--shade), -0.09375rem 0.09375rem var(--shade), 0.09375rem -0.09375rem var(--shade),
+    -0.09375rem -0.09375rem var(--shade);
+
+  /* What the enemy will do, if it isn't an attack */
+  --intent: var(--stone);
+  --intent-edge: var(--stone-light);
+
+  /* The light of the torches */
+  --glow: 255 181 69;
+  --glow-near: 13%;
+  --glow-far: 6%;
 
   --ion-font-family: 'Chakra Petch', sans-serif;
   /* For headings and names. It is too heavy for longer text. */
@@ -43,7 +65,7 @@
 }
 
 body {
-  background: #151125;
+  background: var(--shade);
   font-size: 1rem;
   font-weight: 500;
   line-height: 1.35;
@@ -137,6 +159,22 @@ h2,
     var(--notch) calc(100% - var(--notch)),
     0 calc(100% - var(--notch))
   );
+}
+
+/* A wall, and the first `--floor` of the ground in front of it. */
+.dungeon-wall {
+  --edge: calc(100% - var(--floor));
+
+  background:
+    linear-gradient(
+      transparent 0 var(--edge),
+      var(--ground-edge) 0 calc(var(--edge) + 0.1875rem),
+      var(--ground-edge-low) 0 calc(var(--edge) + 0.375rem),
+      transparent 0
+    ),
+    var(--ground) 0 calc(100% + 9rem - var(--floor) + 0.375rem) / 24rem 9rem repeat-x,
+    var(--bricks) var(--wall);
+  image-rendering: var(--picture-rendering);
 }
 
 button {

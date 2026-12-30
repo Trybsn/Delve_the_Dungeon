@@ -18,7 +18,7 @@ defineProps<{ label: string; value: number; max: number; color: string }>();
 
 .track {
   height: 0.75rem;
-  background: #151125;
+  background: var(--shade);
   border: 0.125rem solid var(--stone-light);
 }
 

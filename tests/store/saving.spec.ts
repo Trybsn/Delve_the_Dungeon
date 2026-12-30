@@ -37,6 +37,21 @@ describe('saving a run', () => {
     expect(store).toMatchObject({ run: null, isSaveDamaged: false });
   });
 
+  test('a run from the dev menu changes neither the saved run nor the best results', async () => {
+    const { store } = await openApp();
+    store.start('rogue');
+    await written();
+    const before = new Map(device);
+
+    store.startTrial(createRun('mage', 1));
+    store.choose({ type: 'enterChamber', chamberId: store.run!.map[0][0].id });
+    await written();
+    expect(device).toEqual(before);
+
+    await store.load();
+    expect(store).toMatchObject({ isTrial: false, run: { character: { classId: 'rogue' } } });
+  });
+
   test('a run continues where it was, with the same offer', async () => {
     const { store } = await openApp();
     store.start('rogue');
