@@ -1,7 +1,6 @@
 <template>
   <section class="upgrade">
     <h1>{{ source === 'level' ? `Level ${run.character.level}` : 'The altar accepts' }}</h1>
-    <p>Choose one upgrade</p>
     <ChoiceCard
       v-for="option in infos"
       :key="option.id"
@@ -52,7 +51,7 @@ function confirm(): void {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .card {

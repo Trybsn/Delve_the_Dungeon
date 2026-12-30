@@ -8,11 +8,11 @@
         :name="`${fight.elite ? 'Elite ' : ''}${ENEMIES[fight.enemyId].name}`"
         :hp="fight.enemy.hp"
         :max-hp="fight.enemy.maxHp"
-        :statuses="getEnemyStatuses(fight)"
+        :statuses="getEnemyStatuses(fight, guardReversed)"
         :effects="effects.enemy"
       >
         <template #above>
-          <InfoTip :text="describeMove(intent.move, intent.damage)" align="end">
+          <InfoTip :text="describeMove(intent.move, intent.damage, guardReversed)" align="end">
             <span class="tile intent" :class="intent.kind">
               <PixelIcon :name="intent.kind === 'guard' ? 'defend' : intent.kind" />
               <span v-if="intent.damage !== undefined" class="display amount">{{ intent.damage }}</span>
@@ -75,7 +75,7 @@ import { CLASSES, SPECIALS } from '@/content/classes';
 import { ENEMIES } from '@/content/enemies';
 import { RULES } from '@/content/rules';
 import type { ActionId, ActionInfo, Choice, FightState, RunState, Side, SpecialId } from '@/engine';
-import { describeMove, getActions, getIntent } from '@/engine';
+import { describeMove, getActions, getIntent, getPassives } from '@/engine';
 import { CHARACTER_SPRITES } from '@/sprites/characters';
 
 const { run, fight } = defineProps<{
@@ -88,6 +88,7 @@ const { run, fight } = defineProps<{
 const emit = defineEmits<{ choose: [choice: Choice] }>();
 
 const intent = computed(() => getIntent(fight));
+const guardReversed = computed(() => getPassives(run).guardReversed > 0);
 const rows = computed(() => CHARACTER_SPRITES[fight.enemyId].length);
 const columns = computed(() => CHARACTER_SPRITES[fight.enemyId][0].length);
 const wide = computed(() => columns.value > rows.value);
@@ -98,7 +99,7 @@ const buttons = computed(() => {
   return [
     { info: attack, name: 'Attack', lines: [attack.reason ?? `Deals ${attack.damage} damage`] },
     { info: defend, name: 'Defend', lines: defendLines(defend) },
-    { info: rest, name: 'Rest', lines: [rest.staminaGain ? `+${rest.staminaGain} stamina` : 'Stamina is full'] },
+    { info: rest, name: 'Rest', lines: restLines(rest) },
     {
       info: special,
       name: SPECIALS[specialId].name,
@@ -123,6 +124,11 @@ function specialState(id: SpecialId): string[] {
 function defendLines({ reason, blocked }: ActionInfo): string[] {
   if (reason) return [reason];
   return [blocked === undefined ? 'No attack to block' : `Blocks ${blocked} damage`];
+}
+
+function restLines({ staminaGain, blocked }: ActionInfo): string[] {
+  const gain = staminaGain ? `+${staminaGain} stamina` : 'Stamina is full';
+  return blocked === undefined ? [gain] : [gain, `Blocks ${blocked} damage`];
 }
 
 function act(action: ActionId): void {

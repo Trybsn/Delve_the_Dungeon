@@ -12,9 +12,19 @@ export interface FightSetup {
   playerState?: Partial<FightState['player']>;
 }
 
-/** The start of a fight, with the Knight if no class is given, and with any part of the state replaced. */
+/**
+ * A new run with a Knight whose stats never change, so that tuning the real classes doesn't break the
+ * tests of other rules.
+ */
+export function createTestRun(seed = 1): RunState {
+  const run = createRun('knight', seed);
+  Object.assign(run.character, { hp: 50, maxHp: 50, attack: 8, block: 60 });
+  return run;
+}
+
+/** The start of a fight, with the Knight of `createTestRun` if no class is given, and with any part of the state replaced. */
 export function startFight(setup: FightSetup = {}): RunState {
-  const run = createRun(setup.classId ?? 'knight', 1);
+  const run = setup.classId ? createRun(setup.classId, 1) : createTestRun();
   Object.assign(run.character, setup.character);
   run.upgrades = setup.upgrades ?? {};
   const fight = createFight(run, setup.enemy ?? 'slime', setup.elite ?? false);

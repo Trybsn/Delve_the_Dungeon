@@ -1,4 +1,5 @@
 /** The public side of the engine. The run store and the screens should import only from here. */
+export { getPassives } from './character';
 export { getActions, getIntent } from './combat';
 export type { ActionInfo, Intent } from './combat';
 export { getEventChoices } from './eventRules';

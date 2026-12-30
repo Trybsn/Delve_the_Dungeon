@@ -14,19 +14,22 @@ function passiveUpgrade(
   passive: keyof Passives,
   value: number,
   describe: (value: number) => string,
-  limit?: number,
+  extra: Partial<UpgradeDef> = {},
 ): UpgradeDef {
-  return { name, rarity, passives: { [passive]: value }, description: describe(value), limit };
+  return { name, rarity, passives: { [passive]: value }, description: describe(value), ...extra };
 }
 
 const turns = (count: number) => `${count} ${count === 1 ? 'turn' : 'turns'}`;
 
+const REST_BONUS = 1;
+const REST_BLOCK = 30;
+
 export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
   // Common
-  vitality: statUpgrade('Vitality', 'common', { maxHp: 12 }),
-  might: statUpgrade('Might', 'common', { attack: 3 }),
-  fortify: statUpgrade('Fortify', 'common', { block: 5 }, { mainlyBlock: true }),
-  balancedTraining: statUpgrade('Balanced Training', 'common', { maxHp: 6, attack: 1, block: 2 }),
+  vitality: statUpgrade('Vitality', 'common', { maxHp: 10 }),
+  might: statUpgrade('Might', 'common', { attack: 2 }),
+  fortify: statUpgrade('Fortify', 'common', { block: 4, maxHp: 4 }, { mainlyBlock: true }),
+  balancedTraining: statUpgrade('Balanced Training', 'common', { maxHp: 5, attack: 1, block: 2 }),
   fieldMedic: passiveUpgrade(
     'Field Medic',
     'common',
@@ -44,9 +47,9 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
   focusedStrike: passiveUpgrade(
     'Focused Strike',
     'common',
-    'attackAfterRestBonus',
-    4,
-    (value) => `An Attack made right after Rest deals ${value} more damage`,
+    'afterRestBonus',
+    5,
+    (value) => `An Attack or Special right after Rest deals ${value} more damage`,
   ),
 
   // Uncommon
@@ -54,64 +57,68 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     'Mastery',
     'uncommon',
     'specialPercent',
-    20,
+    25,
     (value) => `Special deals ${value}% more damage`,
   ),
   thorns: passiveUpgrade(
     'Thorns',
     'uncommon',
     'thorns',
-    4,
-    (value) => `Defending against an attack deals ${value} damage back`,
+    2,
+    (value) => `Every enemy attack deals ${value} damage back to the enemy`,
   ),
   quickStart: passiveUpgrade(
     'Quick Start',
     'uncommon',
     'freeAttacks',
-    1,
-    () => 'The first Attack of each fight costs no stamina',
-    1,
+    2,
+    (value) => `The first ${value} Attacks of each fight cost no stamina`,
+    { limit: 1 },
   ),
-  deepBreath: passiveUpgrade(
-    'Deep Breath',
-    'uncommon',
-    'restBonus',
-    1,
-    (value) => `Rest restores ${value} more stamina`,
-    1,
-  ),
+  deepBreath: {
+    name: 'Deep Breath',
+    rarity: 'uncommon',
+    limit: 1,
+    passives: { restBonus: REST_BONUS, restBlock: REST_BLOCK },
+    description: `Rest restores ${REST_BONUS} more stamina and blocks ${REST_BLOCK}% of an attack`,
+  },
   adrenaline: passiveUpgrade(
     'Adrenaline',
     'uncommon',
     'staminaRefillBelowPercent',
-    30,
-    (value) => `The first time HP falls below ${value}% in a fight, stamina is fully restored`,
-    1,
+    50,
+    (value) => `The first time damage leaves you below ${value}% HP in a fight, stamina is fully restored`,
+    { limit: 1 },
   ),
   finisher: passiveUpgrade(
     'Finisher',
     'uncommon',
     'finisherPercent',
     30,
-    (value) => `Attack deals ${value}% more damage to enemies below ${RULES.finisherBelowPercent}% HP`,
-    1,
+    (value) => `Attack and Special deal ${value}% more damage to enemies below ${RULES.finisherBelowPercent}% HP`,
+    { limit: 1 },
   ),
   guardBreaker: passiveUpgrade(
     'Guard Breaker',
     'uncommon',
-    'guardIgnoredPercent',
-    50,
-    (value) => `Enemy guard is ${value}% less effective against you`,
+    'guardReversed',
     1,
+    () => 'Enemy guard makes your next hit stronger instead of weaker',
+    { limit: 1 },
   ),
   clearMind: passiveUpgrade(
     'Clear Mind',
     'uncommon',
     'statusTurnsReduced',
-    1,
+    2,
     (value) => `Poison, Burn and Weaken last ${turns(value)} less on you`,
-    1,
+    { limit: 1, stats: { maxHp: 5 } },
   ),
-  glassEdge: statUpgrade('Glass Edge', 'uncommon', { attack: 6, maxHp: -10 }, { risky: true }),
-  heavyArmour: statUpgrade('Heavy Armour', 'uncommon', { block: 12, attack: -2 }, { risky: true, mainlyBlock: true }),
+  glassEdge: statUpgrade('Glass Edge', 'uncommon', { attack: 3, maxHp: -8 }, { risky: true }),
+  heavyArmour: statUpgrade(
+    'Heavy Armour',
+    'uncommon',
+    { block: 8, maxHp: 8, attack: -2 },
+    { risky: true, mainlyBlock: true },
+  ),
 };

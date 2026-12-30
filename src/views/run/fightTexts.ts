@@ -26,7 +26,8 @@ function damageStatuses(who: string, poison: StatusEffect | null, burn: StatusEf
   return list;
 }
 
-export function getEnemyStatuses({ enemyId, enemy }: FightState): StatusInfo[] {
+/** `guardReversed` is the effect of Guard Breaker. */
+export function getEnemyStatuses({ enemyId, enemy }: FightState, guardReversed: boolean): StatusInfo[] {
   const { enragedPercent } = ENEMIES[enemyId];
   const list: StatusInfo[] = [];
   if (enemy.guard > 0) {
@@ -34,7 +35,7 @@ export function getEnemyStatuses({ enemyId, enemy }: FightState): StatusInfo[] {
       id: 'guard',
       name: 'Guard',
       value: `${enemy.guard}%`,
-      text: `Takes ${enemy.guard}% less damage this turn.`,
+      text: `Takes ${enemy.guard}% ${guardReversed ? 'more damage this turn, because of Guard Breaker' : 'less damage this turn'}.`,
     });
   }
   if (enemy.strength > 0) {

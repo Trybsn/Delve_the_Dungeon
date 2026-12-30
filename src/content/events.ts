@@ -28,8 +28,8 @@ export const EVENTS: Record<EventId, EventDef> = {
     name: 'Healing Fountain',
     text: 'Clear water glows softly in a cracked stone basin.',
     choices: [
-      certain('drink', 'Drink', { type: 'healPercent', percent: 40 }),
-      certain('bathe', 'Bathe', { type: 'stats', change: { maxHp: 5 } }),
+      certain('drink', 'Drink', { type: 'healPercent', percent: 35 }),
+      certain('bathe', 'Bathe', { type: 'stats', change: { maxHp: 8 } }),
     ],
   },
   bloodAltar: {
@@ -37,7 +37,7 @@ export const EVENTS: Record<EventId, EventDef> = {
     text: 'A dark altar hums as you come closer. It is waiting for something.',
     choices: [
       certain('small', 'Small offering', { type: 'loseHp', amount: 8 }, { type: 'stats', change: { attack: 2 } }),
-      certain('large', 'Large offering', { type: 'loseHp', amount: 16 }, { type: 'chooseUpgrade' }),
+      certain('large', 'Large offering', { type: 'loseHp', amount: 10 }, { type: 'chooseUpgrade' }),
       certain('leave', 'Leave'),
     ],
   },
@@ -45,8 +45,8 @@ export const EVENTS: Record<EventId, EventDef> = {
     name: 'Gambler',
     text: 'A hooded figure rolls two bone dice and grins at you.',
     choices: [
-      gamble('small', 'Small bet', 50, { type: 'gainXp', amount: 15 }, { type: 'loseHp', amount: 8 }),
-      gamble('big', 'Big bet', 50, { type: 'stats', change: { attack: 5 } }, { type: 'loseHp', amount: 20 }),
+      gamble('small', 'Small bet', 50, { type: 'gainXp', amount: 15 }, { type: 'loseHp', amount: 6 }),
+      gamble('big', 'Big bet', 50, { type: 'stats', change: { attack: 4 } }, { type: 'loseHp', amount: 12 }),
       certain('leave', 'Leave'),
     ],
   },
@@ -54,8 +54,8 @@ export const EVENTS: Record<EventId, EventDef> = {
     name: 'Trapped Chest',
     text: 'A heavy chest stands alone. Thin wires run from its lid into the wall.',
     choices: [
-      gamble('force', 'Force it open', 60, { type: 'randomUpgrade' }, { type: 'loseHp', amount: 12 }),
-      certain('disarm', 'Disarm it', { type: 'loseHp', amount: 5 }, { type: 'stats', change: { maxHp: 6 } }),
+      gamble('force', 'Force it open', 65, { type: 'randomUpgrade' }, { type: 'loseHp', amount: 10 }),
+      certain('disarm', 'Disarm it', { type: 'loseHp', amount: 5 }, { type: 'stats', change: { maxHp: 5 } }),
       certain('leave', 'Leave'),
     ],
   },
@@ -63,16 +63,16 @@ export const EVENTS: Record<EventId, EventDef> = {
     name: 'Wounded Traveller',
     text: 'Someone leans against the wall, holding their side. Their pack lies open.',
     choices: [
-      certain('help', 'Help', { type: 'loseHp', amount: 10 }, { type: 'randomUpgrade' }),
-      certain('supplies', 'Take their supplies', { type: 'stats', change: { maxHp: 5 } }, { type: 'heal', amount: 15 }),
+      certain('help', 'Help', { type: 'loseHp', amount: 4 }, { type: 'randomUpgrade' }),
+      certain('supplies', 'Take their supplies', { type: 'heal', amount: 12 }),
     ],
   },
   cursedIdol: {
     name: 'Cursed Idol',
     text: 'A small golden idol watches you with empty eyes. The door has locked behind you.',
     choices: [
-      certain('take', 'Take it', { type: 'stats', change: { attack: 4, maxHp: -10 } }),
-      gamble('smash', 'Smash it', 50, { type: 'gainXp', amount: 15 }, { type: 'loseHp', amount: 10 }),
+      certain('take', 'Take it', { type: 'stats', change: { attack: 3, maxHp: -12 } }),
+      gamble('smash', 'Smash it', 50, { type: 'gainXp', amount: 20 }, { type: 'loseHp', amount: 6 }),
     ],
   },
   trainingDummy: {

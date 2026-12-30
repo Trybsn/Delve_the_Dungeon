@@ -13,9 +13,9 @@ describe('XP and levels', () => {
     expect(play(startFight({ ...lastHit, elite: true }), 'attack').run.character).toMatchObject({ level: 2, xp: 0 });
   });
 
-  test('a level-up heals to full, keeps leftover XP and offers 3 upgrades', () => {
+  test('a level-up heals 30% of max HP, keeps leftover XP and offers 3 upgrades', () => {
     const { run } = play(startFight({ ...lastHit, character: { hp: 10, xp: 15 } }), 'attack');
-    expect(run.character).toMatchObject({ hp: 50, level: 2, xp: 5 });
+    expect(run.character).toMatchObject({ hp: 25, level: 2, xp: 5 });
     if (run.phase.type !== 'upgrade') throw new Error('Expected an upgrade offer');
     expect(run.phase.options).toHaveLength(3);
 
@@ -23,6 +23,11 @@ describe('XP and levels', () => {
     const next = applyChoice(run, { type: 'upgrade', upgradeId }).run;
     expect(next.upgrades[upgradeId]).toBe(1);
     expect(next.phase.type).toBe('map');
+  });
+
+  test('a level-up does not heal above max HP', () => {
+    const { run } = play(startFight({ ...lastHit, character: { hp: 45, xp: 15 } }), 'attack');
+    expect(run.character.hp).toBe(50);
   });
 
   test('several levels are resolved one after another', () => {
@@ -80,9 +85,9 @@ describe('a run', () => {
   });
 
   test.each([
-    ['knight', { hp: 50, attack: 6, block: 70 }],
-    ['mage', { hp: 32, attack: 9, block: 50 }],
-    ['rogue', { hp: 40, attack: 7, block: 60 }],
+    ['knight', { hp: 48, attack: 8, block: 65 }],
+    ['mage', { hp: 25, attack: 12, block: 40 }],
+    ['rogue', { hp: 40, attack: 6, block: 50 }],
   ] as const)('the %s starts with its own stats', (classId, stats) => {
     expect(createRun(classId, 1).character).toMatchObject({ classId, maxHp: stats.hp, maxStamina: 3, ...stats });
   });
@@ -101,7 +106,7 @@ describe('a run', () => {
   });
 
   test('the summary counts enemies, damage and turns', () => {
-    const { run } = play(startFight({ enemyState: { hp: 8 } }), 'attack', 'attack');
-    expect(run.summary).toEqual({ enemiesDefeated: 1, damageDealt: 8, turns: 2 });
+    const { run } = play(startFight({ enemyState: { hp: 10 } }), 'attack', 'attack');
+    expect(run.summary).toEqual({ enemiesDefeated: 1, damageDealt: 10, turns: 2 });
   });
 });

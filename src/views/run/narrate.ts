@@ -44,8 +44,8 @@ export function describeResult(events: GameEvent[], enemyId?: EnemyId): TextPart
         parts.push({ text: `−${event.amount} HP`, tone: 'bad' });
         break;
       case 'healed':
-        // Every level-up heals to full, so it isn't worth a message. The floor has its own.
-        if (event.amount > 0 && list[i - 1]?.type !== 'levelUp' && list[i + 1]?.type !== 'floorReached')
+        // A new floor has its own message.
+        if (event.amount > 0 && list[i + 1]?.type !== 'floorReached')
           parts.push({ text: `+${event.amount} HP`, tone: 'good' });
         break;
       case 'floorReached':

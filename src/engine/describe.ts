@@ -68,14 +68,15 @@ function describeAttackExtra({ drainPercent, poison, burn }: EnemyMove & { type:
 
 /**
  * Explains an enemy's move, without repeating its name. Only attacks show exact numbers before they
- * happen. `damage` is the current damage of an attack, as in the intent.
+ * happen. `damage` is the current damage of an attack, as in the intent. `guardReversed` is the effect
+ * of Guard Breaker.
  */
-export function describeMove(move: EnemyMove, damage = 0): string {
+export function describeMove(move: EnemyMove, damage = 0, guardReversed = false): string {
   switch (move.type) {
     case 'attack':
       return `Deals ${damage} damage${describeAttackExtra(move)}.`;
     case 'guard':
-      return 'Takes less damage during your next turn.';
+      return `Takes ${guardReversed ? 'more' : 'less'} damage during your next turn.`;
     case 'weaken':
       return 'Your Attack and Special deal less damage for a few turns.';
     case 'drainStamina':

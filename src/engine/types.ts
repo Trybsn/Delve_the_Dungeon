@@ -61,21 +61,23 @@ export interface Passives {
   healAfterFight: number;
   /** Extra damage of the first Attack in each fight. */
   firstAttackBonus: number;
-  /** Extra damage of an Attack made right after Rest. */
-  attackAfterRestBonus: number;
+  /** Extra damage of an Attack or Special used right after Rest. */
+  afterRestBonus: number;
   specialPercent: number;
-  /** Damage dealt back when defending against an attack. */
+  /** Damage dealt back whenever the enemy attacks. */
   thorns: number;
   /** Number of Attacks per fight that cost no stamina. */
   freeAttacks: number;
   /** Extra stamina restored by Rest. */
   restBonus: number;
-  /** If above 0, stamina is refilled the first time HP falls below this % in a fight. */
+  /** How much of an attack is blocked while resting. */
+  restBlock: number;
+  /** If above 0, stamina is refilled the first time damage leaves the player below this % of HP in a fight. */
   staminaRefillBelowPercent: number;
-  /** Extra Attack damage against enemies that are low on HP. */
+  /** Extra damage of Attack and Special against enemies that are low on HP. */
   finisherPercent: number;
-  /** How much of the enemy's guard is ignored. */
-  guardIgnoredPercent: number;
+  /** If above 0, the enemy's guard increases your damage instead of reducing it. */
+  guardReversed: number;
   /** Turns removed from Poison, Burn and Weaken on the player. */
   statusTurnsReduced: number;
 }

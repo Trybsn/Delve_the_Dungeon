@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 
 import { ENEMIES } from '../../src/content/enemies';
 import { EVENTS } from '../../src/content/events';
+import { UPGRADES } from '../../src/content/upgrades';
 
 /** Starts a run with a fixed seed, so that every test run plays the same game. */
 async function startRun(page: Page, seed: number, className = 'Knight'): Promise<void> {
@@ -421,6 +422,41 @@ for (const [width, height] of [
   });
 }
 
+for (const [width, height] of [
+  [360, 640],
+  [412, 915],
+]) {
+  test(`the longest upgrades fit without scrolling (${width}×${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startRun(page, 1);
+    for (const options of [
+      ['heavyArmour', 'balancedTraining', 'clearMind'],
+      ['adrenaline', 'finisher', 'focusedStrike'],
+    ]) {
+      await page.evaluate((ids) => {
+        const { __vue_app__: app } = document.querySelector('#app') as any;
+        const store = app.config.globalProperties.$pinia._s.get('run');
+        store.run = { ...store.run, phase: { type: 'upgrade', source: 'level', options: ids } };
+      }, options);
+      await expect(page.locator('.upgrade .card')).toHaveCount(3);
+      await expect(page.getByText(UPGRADES[options[0] as keyof typeof UPGRADES].name)).toBeVisible();
+      await expect(page.locator('.confirm')).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
+test('a fight explains what Guard Breaker and Deep Breath change', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startRun(page, 1);
+  await page.locator('.room.open').first().click();
+  const upgrades = { guardBreaker: 1, deepBreath: 1 };
+  await changeFight(page, { guard: 50, moveIndex: 0 }, { stamina: 0 }, {}, { upgrades });
+  await expect(action(page, 'Rest')).toContainText('+3 stamina');
+  await expect(action(page, 'Rest')).toContainText(/Blocks \d+ damage/);
+  await page.getByRole('button', { name: 'Guard 50%' }).tap();
+  await expect(page.getByRole('tooltip')).toContainText('50% more damage');
+});
+
 test('the map stays in place when results and upgrades appear', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await startRun(page, 1);
@@ -437,9 +473,9 @@ test('the map stays in place when results and upgrades appear', async ({ page })
   expect(await page.locator('.map').boundingBox()).toEqual(before);
 
   await page.getByRole('button', { name: 'Glass Edge' }).tap();
-  await expect(page.getByRole('tooltip')).toContainText('+6 attack damage');
+  await expect(page.getByRole('tooltip')).toContainText('+3 attack damage');
   await page.getByRole('button', { name: 'Knight: show stats' }).tap();
   await expect(page.getByRole('tooltip')).toHaveCount(1);
-  await expect(page.getByRole('tooltip')).toContainText('Block: 70%');
+  await expect(page.getByRole('tooltip')).toContainText('Block: 65%');
   expect(await page.locator('.map').boundingBox()).toEqual(before);
 });

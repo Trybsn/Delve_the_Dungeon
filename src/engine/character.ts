@@ -6,14 +6,15 @@ import type { Character, Passives, RunState, StatChange, UpgradeId } from './typ
 const NO_PASSIVES: Passives = {
   healAfterFight: 0,
   firstAttackBonus: 0,
-  attackAfterRestBonus: 0,
+  afterRestBonus: 0,
   specialPercent: 0,
   thorns: 0,
   freeAttacks: 0,
   restBonus: 0,
+  restBlock: 0,
   staminaRefillBelowPercent: 0,
   finisherPercent: 0,
-  guardIgnoredPercent: 0,
+  guardReversed: 0,
   statusTurnsReduced: 0,
 };
 

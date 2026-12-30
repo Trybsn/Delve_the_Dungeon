@@ -10,20 +10,24 @@ export const RULES = {
   minCharges: 3,
   maxCharges: 5,
   backstabCost: 1,
-  /** Of the attack value. */
-  backstabPercent: 250,
+  /** Of the attack value. Every attack upgrade is multiplied by it, so a higher number quickly makes the Rogue too strong. */
+  backstabPercent: 200,
+  /** Added after that, so that Backstab is strong from the start of a run. */
+  backstabBonus: 4,
   weakenPercent: 25,
 
-  maxBlock: 90,
+  maxBlock: 75,
   minMaxHp: 10,
   minAttack: 1,
   minMaxStamina: 2,
 
   eliteHpPercent: 40,
   eliteDamagePercent: 25,
-  finisherBelowPercent: 30,
+  finisherBelowPercent: 50,
 
   xpPerLevel: 20,
+  /** Part of max HP healed by a level-up. Full healing would undo all damage after every second fight. */
+  levelHealPercent: 30,
   fightXp: 10,
   eliteXp: 20,
 

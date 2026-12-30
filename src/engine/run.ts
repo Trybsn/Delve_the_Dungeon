@@ -123,7 +123,7 @@ function levelUpOrReturnToMap(run: RunState, events: GameEvent[]): void {
   character.xp -= RULES.xpPerLevel;
   character.level += 1;
   events.push({ type: 'levelUp', level: character.level });
-  const healed = healCharacter(character, character.maxHp);
+  const healed = healCharacter(character, Math.round((character.maxHp * RULES.levelHealPercent) / 100));
   if (healed > 0) events.push({ type: 'healed', target: 'player', amount: healed });
   run.phase = { type: 'upgrade', source: 'level', options: rollOffer(run) };
 }

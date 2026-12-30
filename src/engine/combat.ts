@@ -31,7 +31,7 @@ export interface ActionInfo {
   staminaCost: number;
   /** Damage the enemy would take, for Attack and Special. */
   damage?: number;
-  /** How much of the shown attack would be blocked, for Defend. */
+  /** How much of the shown attack would be blocked, for Defend, and for Rest with Deep Breath. */
   blocked?: number;
   /** Stamina that would be restored, for Rest. */
   staminaGain?: number;
@@ -87,6 +87,8 @@ export function getActions(run: RunState, fight: FightState): Record<ActionId, A
   const { player } = fight;
   const passives = getPassives(run);
   const move = currentMove(fight);
+  const blockedWith = (percent: number) =>
+    move.type === 'attack' ? blockAttack(fight, move.damage, percent).blocked : undefined;
 
   const attackCost = player.attacksMade < passives.freeAttacks ? 0 : RULES.attackCost;
   const needsStamina = (cost: number) =>
@@ -102,13 +104,14 @@ export function getActions(run: RunState, fight: FightState): Record<ActionId, A
     defend: {
       action: 'defend',
       staminaCost: RULES.defendCost,
-      blocked: move.type === 'attack' ? blockAttack(run, fight, move.damage).blocked : undefined,
+      blocked: blockedWith(character.block),
       ...needsStamina(RULES.defendCost),
     },
     rest: {
       action: 'rest',
       staminaCost: 0,
       staminaGain: Math.min(RULES.restStamina + passives.restBonus, character.maxStamina - player.stamina),
+      blocked: passives.restBlock > 0 ? blockedWith(passives.restBlock) : undefined,
       available: true,
     },
     special: getSpecialInfo(run, fight),
@@ -131,7 +134,7 @@ function getSpecialInfo(run: RunState, fight: FightState): ActionInfo {
       const cost = RULES.backstabCost;
       const isAttacked = currentMove(fight).type === 'attack';
       const reason = isAttacked ? 'Enemy is attacking' : player.stamina < cost ? 'Not enough stamina' : undefined;
-      const base = (character.attack * RULES.backstabPercent) / 100;
+      const base = (character.attack * RULES.backstabPercent) / 100 + RULES.backstabBonus;
       return specialInfo(cost, specialDamage(run, fight, base, true), reason);
     }
   }
@@ -152,24 +155,29 @@ function playerDamage(
   ignoresGuard = false,
 ): number {
   const weaken = fight.player.weaken > 0 ? RULES.weakenPercent : 0;
-  // Guard is multiplied by 100 to keep it whole when only a part of it is ignored.
-  const ignoredPercent = ignoresGuard ? 100 : Math.min(getPassives(run).guardIgnoredPercent, 100);
-  const guard = fight.enemy.guard * (100 - ignoredPercent);
-  return Math.round((base * (100 + bonusPercent) * (100 - weaken) * (10000 - guard)) / 100_000_000);
+  const { guardReversed } = getPassives(run);
+  const guard = guardReversed > 0 ? -fight.enemy.guard : ignoresGuard ? 0 : fight.enemy.guard;
+  return Math.round((base * (100 + bonusPercent) * (100 - weaken) * (100 - guard)) / 1_000_000);
 }
 
 function attackDamage(run: RunState, fight: FightState): number {
-  const { enemy, player } = fight;
+  const { player } = fight;
   const passives = getPassives(run);
   let base = run.character.attack;
   if (player.attacksMade === 0) base += passives.firstAttackBonus;
-  if (player.restedLastTurn) base += passives.attackAfterRestBonus;
-  const enemyIsLow = enemy.hp * 100 < enemy.maxHp * RULES.finisherBelowPercent;
-  return playerDamage(run, fight, base, enemyIsLow ? passives.finisherPercent : 0);
+  if (player.restedLastTurn) base += passives.afterRestBonus;
+  return playerDamage(run, fight, base, finisherPercent(run, fight));
 }
 
 function specialDamage(run: RunState, fight: FightState, base: number, ignoresGuard = false): number {
-  return playerDamage(run, fight, base, getPassives(run).specialPercent, ignoresGuard);
+  const { afterRestBonus, specialPercent } = getPassives(run);
+  const bonus = fight.player.restedLastTurn ? afterRestBonus : 0;
+  return playerDamage(run, fight, base + bonus, specialPercent + finisherPercent(run, fight), ignoresGuard);
+}
+
+function finisherPercent(run: RunState, { enemy }: FightState): number {
+  const enemyIsLow = enemy.hp * 100 < enemy.maxHp * RULES.finisherBelowPercent;
+  return enemyIsLow ? getPassives(run).finisherPercent : 0;
 }
 
 function enemyAttackDamage(fight: FightState, moveDamage: number, block: number): number {
@@ -179,8 +187,8 @@ function enemyAttackDamage(fight: FightState, moveDamage: number, block: number)
   return Math.ceil(((moveDamage + enemy.strength) * (100 + bonus) * (100 - block)) / 10_000);
 }
 
-function blockAttack(run: RunState, fight: FightState, moveDamage: number): { blocked: number; taken: number } {
-  const taken = enemyAttackDamage(fight, moveDamage, run.character.block);
+function blockAttack(fight: FightState, moveDamage: number, blockPercent: number): { blocked: number; taken: number } {
+  const taken = enemyAttackDamage(fight, moveDamage, blockPercent);
   return { taken, blocked: enemyAttackDamage(fight, moveDamage, 0) - taken };
 }
 
@@ -200,7 +208,7 @@ export function playTurn(run: RunState, fight: FightState, action: ActionId, eve
   const afterBurn = tickStatus(run, fight, 'burn', events);
   if (afterBurn !== 'ongoing') return afterBurn;
 
-  const afterEnemy = enemyActs(run, fight, action === 'defend', events);
+  const afterEnemy = enemyActs(run, fight, action, events);
   if (afterEnemy !== 'ongoing') return afterEnemy;
 
   const afterPoison = tickStatus(run, fight, 'poison', events);
@@ -249,14 +257,14 @@ function gainCharge(fight: FightState, events: GameEvent[]): void {
   events.push({ type: 'chargesGained', amount: 1 });
 }
 
-function enemyActs(run: RunState, fight: FightState, defending: boolean, events: GameEvent[]): FightResult {
+function enemyActs(run: RunState, fight: FightState, action: ActionId, events: GameEvent[]): FightResult {
   const { enemy, player } = fight;
   const move = currentMove(fight);
   events.push({ type: 'enemyActed', move });
 
   switch (move.type) {
     case 'attack':
-      return enemyAttacks(run, fight, move, defending, events);
+      return enemyAttacks(run, fight, move, action, events);
     case 'guard':
       enemy.guard = move.percent;
       events.push({ type: 'guardStarted', percent: move.percent });
@@ -287,18 +295,18 @@ function enemyAttacks(
   run: RunState,
   fight: FightState,
   move: EnemyMove & { type: 'attack' },
-  defending: boolean,
+  action: ActionId,
   events: GameEvent[],
 ): FightResult {
   const { player } = fight;
-  const { taken, blocked } = defending
-    ? blockAttack(run, fight, move.damage)
-    : { taken: enemyAttackDamage(fight, move.damage, 0), blocked: 0 };
+  const { restBlock, thorns } = getPassives(run);
+  const blockPercent = action === 'defend' ? run.character.block : action === 'rest' ? restBlock : 0;
+  const { taken, blocked } = blockAttack(fight, move.damage, blockPercent);
 
   const lost = damagePlayer(run, fight, taken, blocked, 'enemyAttack', events);
   if (run.character.hp === 0) return 'lost';
 
-  if (blocked > 0 && CLASSES[run.character.classId].special === 'retaliate') {
+  if (action === 'defend' && blocked > 0 && CLASSES[run.character.classId].special === 'retaliate') {
     const stored = Math.min(blocked, RULES.retaliateLimit - player.stored);
     player.stored += stored;
     if (stored > 0) events.push({ type: 'damageStored', amount: stored });
@@ -315,8 +323,7 @@ function enemyAttacks(
     }
   }
 
-  const { thorns } = getPassives(run);
-  if (defending && thorns > 0) {
+  if (thorns > 0) {
     damageEnemy(run, fight, thorns, 'thorns', events);
     if (fight.enemy.hp === 0) return 'won';
   }
@@ -390,8 +397,7 @@ function damagePlayer(
   events.push({ type: 'damage', target: 'player', amount, blocked, source });
 
   const limit = getPassives(run).staminaRefillBelowPercent * character.maxHp;
-  const fellBelow = before * 100 >= limit && character.hp * 100 < limit;
-  if (fellBelow && character.hp > 0 && !fight.player.staminaRefillUsed) {
+  if (character.hp * 100 < limit && character.hp > 0 && !fight.player.staminaRefillUsed) {
     fight.player.staminaRefillUsed = true;
     changeStamina(run, fight, character.maxStamina, events);
   }

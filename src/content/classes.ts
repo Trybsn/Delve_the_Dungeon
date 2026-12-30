@@ -3,9 +3,9 @@ import type { ClassDef, ClassId, SpecialId } from '../engine/types';
 import { RULES } from './rules';
 
 export const CLASSES: Record<ClassId, ClassDef> = {
-  knight: { name: 'Knight', hp: 50, attack: 6, block: 70, special: 'retaliate' },
-  mage: { name: 'Mage', hp: 32, attack: 9, block: 50, special: 'arcaneBlast' },
-  rogue: { name: 'Rogue', hp: 40, attack: 7, block: 60, special: 'backstab' },
+  knight: { name: 'Knight', hp: 48, attack: 8, block: 65, special: 'retaliate' },
+  mage: { name: 'Mage', hp: 25, attack: 12, block: 40, special: 'arcaneBlast' },
+  rogue: { name: 'Rogue', hp: 40, attack: 6, block: 50, special: 'backstab' },
 };
 
 export const SPECIALS: Record<SpecialId, { name: string; description: string }> = {
@@ -19,6 +19,6 @@ export const SPECIALS: Record<SpecialId, { name: string; description: string }> 
   },
   backstab: {
     name: 'Backstab',
-    description: `Deals ${RULES.backstabPercent / 100} times your attack damage and ignores guard. It costs ${RULES.backstabCost} stamina, and only works when the enemy isn't about to attack.`,
+    description: `Deals ${RULES.backstabPercent / 100} times your attack damage +${RULES.backstabBonus} and ignores guard. It costs ${RULES.backstabCost} stamina, and only works when the enemy isn't about to attack.`,
   },
 };

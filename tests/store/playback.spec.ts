@@ -25,7 +25,7 @@ describe('fight playback', () => {
     ['special', { classId: 'mage', enemy: 'golem', playerState: { charges: 5 } }],
     ['special', { classId: 'rogue', enemy: 'cultist' }],
     ['rest', { enemy: 'spider' }],
-    ['rest', { enemy: 'necromancer', enemyState: { hp: 50, moveIndex: 3 } }],
+    ['rest', { enemy: 'necromancer', enemyState: { hp: 50, moveIndex: 2 } }],
   ])('%s ends with the same numbers as the rules (%#)', async (action, setup) => {
     const before = startFight(setup);
     const { run: after, events } = act(before, action);
@@ -93,7 +93,7 @@ describe('fight playback', () => {
     const playback = useFightPlayback();
     void playback.play(before, act(before, 'attack').events);
     await vi.advanceTimersByTimeAsync(400);
-    expect(playback.effects.enemy.float?.text).toBe('−6');
+    expect(playback.effects.enemy.float?.text).toBe('−8');
     await vi.advanceTimersByTimeAsync(2000);
     expect(playback.effects).toMatchObject({ enemy: { float: null }, player: { float: null } });
 

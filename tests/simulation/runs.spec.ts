@@ -88,7 +88,7 @@ function expectValid({ character, phase }: RunState): void {
     character.hp <= character.maxHp &&
     character.maxHp >= 10 &&
     character.attack >= 1 &&
-    character.block <= 90 &&
+    character.block <= RULES.maxBlock &&
     (phase.type !== 'fight' ||
       (phase.fight.enemy.hp > 0 &&
         phase.fight.player.stamina >= 0 &&

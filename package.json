@@ -19,7 +19,8 @@
     "typecheck:tests": "tsc -p tsconfig.tests.json",
     "test:engine": "vitest run tests/engine tests/store",
     "test:simulation": "vitest run tests/simulation",
-    "test:app": "playwright test"
+    "test:app": "playwright test",
+    "balance:fit": "node tools/balance/fit.mjs"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",

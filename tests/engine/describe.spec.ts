@@ -8,6 +8,9 @@ const moves = Object.values(ENEMIES).flatMap(({ pattern }) => pattern);
 describe('enemy moves', () => {
   test('an attack is explained with its damage', () => {
     expect(describeMove({ name: 'Slam', type: 'attack', damage: 6 }, 9)).toBe('Deals 9 damage.');
+    const guard = { name: 'Harden', type: 'guard', percent: 50 } as const;
+    expect(describeMove(guard)).toBe('Takes less damage during your next turn.');
+    expect(describeMove(guard, 0, true)).toBe('Takes more damage during your next turn.');
     expect(describeMove({ name: 'Drain Bite', type: 'attack', damage: 5, drainPercent: 50 }, 5)).toBe(
       'Deals 5 damage and heals for 50% of the damage you take.',
     );
