@@ -100,7 +100,7 @@ describe('turn order', () => {
   test('a status with 3 turns deals damage 3 times', () => {
     const run = startFight({ enemy: 'slimeKing', enemyState: { burn: { damage: 2, turns: 3 } } });
     const result = play(run, 'rest', 'rest', 'rest', 'rest').run;
-    expect(fightOf(result).enemy).toMatchObject({ hp: 62 - 6, burn: null });
+    expect(fightOf(result).enemy).toMatchObject({ hp: 56 - 6, burn: null });
   });
 
   test('the player is defeated at 0 HP', () => {
@@ -177,7 +177,7 @@ describe('Arcane Blast', () => {
     expect(getActions(tooFew, fightOf(tooFew)).special).toMatchObject({ available: false, reason: 'Needs 3 charges' });
     for (const charges of [3, 4, 5]) {
       const { run } = play(mage(charges), 'special');
-      expect(fightOf(run).enemy.hp).toBe(70 - 12 * charges);
+      expect(fightOf(run).enemy.hp).toBe(72 - 12 * charges);
       expect(fightOf(run).player).toMatchObject({ charges: 0, stamina: 3 });
     }
   });
@@ -204,7 +204,7 @@ describe('Backstab', () => {
 
   test('deals 2 times the attack value +4, and costs 1 stamina', () => {
     const { run } = play(rogue({ enemyState: { moveIndex: 1 } }), 'special');
-    expect(fightOf(run).enemy.hp).toBe(70 - 16);
+    expect(fightOf(run).enemy.hp).toBe(72 - 16);
     expect(fightOf(run).player.stamina).toBe(2);
     const tired = rogue({ enemyState: { moveIndex: 1 }, playerState: { stamina: 0 } });
     expect(getActions(tired, fightOf(tired)).special).toMatchObject({ available: false, reason: 'Not enough stamina' });
@@ -225,7 +225,7 @@ describe('enemies', () => {
       pattern.forEach((move, moveIndex) => {
         if (move.type !== 'attack') return;
         const run = startFight({ enemy: enemy as EnemyId, enemyState: { moveIndex } });
-        const { damage } = getIntent(fightOf(run));
+        const { damage } = getIntent(run, fightOf(run));
         const hit = play(run, 'rest').events.find((event) => event.type === 'damage' && event.source === 'enemyAttack');
         expect(hit).toMatchObject({ amount: damage });
       });
@@ -242,7 +242,7 @@ describe('enemies', () => {
     expect(events).toContainEqual({ type: 'statusApplied', target: 'player', status: 'poison', damage: 2, turns: 3 });
     expect(run.character.hp).toBe(50 - 5 - 2);
     const later = play(run, 'rest', 'rest').run; // Pounce, then Leg Stab
-    expect(later.character.hp).toBe(43 - 8 - 2 - 5 - 2);
+    expect(later.character.hp).toBe(43 - 9 - 2 - 6 - 2);
     expect(fightOf(later).player.poison).toBeNull();
   });
 
@@ -259,36 +259,36 @@ describe('enemies', () => {
   test("the Cultist's Strength raises all its later attacks, and stacks", () => {
     const start = startFight({ enemy: 'cultist' });
     const once = play(start, 'rest').run;
-    expect(getIntent(fightOf(once)).damage).toBe(9);
+    expect(getIntent(once, fightOf(once)).damage).toBe(10);
     const twice = play(once, 'rest', 'rest', 'rest').run;
-    expect(getIntent(fightOf(twice)).damage).toBe(12);
+    expect(getIntent(twice, fightOf(twice)).damage).toBe(13);
   });
 
   test('the Necromancer heals 6, but not above its max HP', () => {
     const heal = (hp: number) =>
       fightOf(play(startFight({ enemy: 'necromancer', enemyState: { hp, moveIndex: 2 } }), 'rest').run).enemy.hp;
     expect(heal(50)).toBe(56);
-    expect(heal(93)).toBe(96);
+    expect(heal(91)).toBe(94);
   });
 
   test("the Necromancer's Dark Pact makes a long fight more dangerous", () => {
     const start = startFight({ enemy: 'necromancer', enemyState: { moveIndex: 4 } });
     const later = play(start, 'rest', 'rest').run; // Dark Pact, then Curse
-    expect(getIntent(fightOf(later)).damage).toBe(13 + 3);
+    expect(getIntent(later, fightOf(later)).damage).toBe(16 + 3);
   });
 
   test('the Wraith drains 2 stamina, and the Golem charges up without doing anything else', () => {
     expect(fightOf(play(startFight({ enemy: 'wraith' }), 'attack').run).player.stamina).toBe(0);
     const charged = play(startFight({ enemy: 'golem', enemyState: { moveIndex: 1 } }), 'rest').run;
     expect(charged.character.hp).toBe(50);
-    expect(getIntent(fightOf(charged)).damage).toBe(27);
+    expect(getIntent(charged, fightOf(charged)).damage).toBe(29);
   });
 
   test('the pattern repeats', () => {
     let run = startFight({ character: { hp: 500, maxHp: 500 } });
     const names: string[] = [];
     for (let i = 0; i < 5; i++) {
-      names.push(getIntent(fightOf(run)).move.name);
+      names.push(getIntent(run, fightOf(run)).move.name);
       run = play(run, 'rest').run;
     }
     expect(names).toEqual(['Slam', 'Slam', 'Guard', 'Slam', 'Slam']);
@@ -307,16 +307,16 @@ describe('enemies', () => {
   });
 
   test('the Slime King deals 50% more damage below half HP, and the intent updates at once', () => {
-    const atHalf = startFight({ enemy: 'slimeKing', enemyState: { hp: 31 } });
-    expect(getIntent(fightOf(atHalf)).damage).toBe(7);
-    const below = startFight({ enemy: 'slimeKing', enemyState: { hp: 30 } });
-    expect(getIntent(fightOf(below)).damage).toBe(11); // 10.5 rounded up
+    const atHalf = startFight({ enemy: 'slimeKing', enemyState: { hp: 28 } });
+    expect(getIntent(atHalf, fightOf(atHalf)).damage).toBe(7);
+    const below = startFight({ enemy: 'slimeKing', enemyState: { hp: 27 } });
+    expect(getIntent(below, fightOf(below)).damage).toBe(11); // 10.5 rounded up
   });
 
   test('Elites have 40% more HP and 25% more attack damage', () => {
     const run = startFight({ elite: true });
     expect(fightOf(run).enemy).toMatchObject({ hp: 34, maxHp: 34 }); // 33.6 rounded to the nearest number
-    expect(getIntent(fightOf(run)).damage).toBe(8); // 7.5 rounded up
+    expect(getIntent(run, fightOf(run)).damage).toBe(8); // 7.5 rounded up
     expect(play(run, 'defend').run.character.hp).toBe(47); // 7.5 × 40% = 3
   });
 });

@@ -6,7 +6,7 @@ import { applyChoice, createRun, getActions, getEventChoices, getIntent, getReac
 function chooseAction(run: RunState, fight: FightState): ActionId {
   const { attack, defend, special } = getActions(run, fight);
   const { enemy, player } = fight;
-  const incoming = getIntent(fight).damage ?? 0;
+  const incoming = getIntent(run, fight).damage ?? 0;
   // Defend must save about as much as an Attack would deal. The Knight also gets the blocked damage back.
   const classSpecial = CLASSES[run.character.classId].special;
   const defendValue = (defend.blocked ?? 0) * (classSpecial === 'retaliate' ? 2 : 1);
@@ -57,6 +57,8 @@ function chooseNext(run: RunState): Choice {
       const preferred = UPGRADE_ORDER.find((id) => phase.options.includes(id));
       return { type: 'upgrade', upgradeId: preferred ?? phase.options[0] };
     }
+    case 'reward':
+      return { type: 'reward', rewardId: phase.options[0] };
     default:
       throw new Error('The run is over');
   }

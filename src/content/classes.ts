@@ -4,8 +4,8 @@ import { RULES } from './rules';
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   knight: { name: 'Knight', hp: 48, attack: 8, block: 65, special: 'retaliate' },
-  mage: { name: 'Mage', hp: 25, attack: 12, block: 40, special: 'arcaneBlast' },
-  rogue: { name: 'Rogue', hp: 40, attack: 6, block: 50, special: 'backstab' },
+  mage: { name: 'Mage', hp: 28, attack: 12, block: 40, special: 'arcaneBlast' },
+  rogue: { name: 'Rogue', hp: 44, attack: 6, block: 50, special: 'backstab' },
 };
 
 export const SPECIALS: Record<SpecialId, { name: string; description: string }> = {

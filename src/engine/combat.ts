@@ -2,7 +2,7 @@ import { CLASSES } from '../content/classes';
 import { ENEMIES } from '../content/enemies';
 import { RULES } from '../content/rules';
 
-import { getPassives, healCharacter } from './character';
+import { getDefendPercent, getPassives, healCharacter, revive } from './character';
 import type {
   ActionId,
   DamageSource,
@@ -17,7 +17,7 @@ import type {
 export type FightResult = 'ongoing' | 'won' | 'lost';
 
 export interface Intent {
-  kind: 'attack' | 'guard' | 'buff' | 'debuff' | 'charging' | 'healing';
+  kind: 'attack' | 'guard' | 'buff' | 'debuff' | 'charging' | 'healing' | 'frozen';
   move: EnemyMove;
   /** Only for attacks: the exact damage before blocking. */
   damage?: number;
@@ -29,32 +29,52 @@ export interface ActionInfo {
   /** Why the action can't be used. */
   reason?: string;
   staminaCost: number;
+  /** HP paid for it. It never costs the last HP. */
+  hpCost: number;
   /** Damage the enemy would take, for Attack and Special. */
   damage?: number;
-  /** How much of the shown attack would be blocked, for Defend, and for Rest with Deep Breath. */
+  /** How much of the shown attack would be blocked, for Defend, for Rest with Deep Breath, and for Retaliate with Bulwark. */
   blocked?: number;
-  /** Stamina that would be restored, for Rest. */
+  /** Stamina that would be restored, for Rest, and for Backstab with Shadow Step. */
   staminaGain?: number;
 }
 
+/** A move that takes the place of a cancelled one. */
+const FROZEN: EnemyMove = { name: 'Frozen', type: 'frozen' };
+
 export function createFight(run: RunState, enemyId: EnemyId, elite: boolean): FightState {
+  const { headStart, firstActionCancelled } = getPassives(run);
+  const { special } = CLASSES[run.character.classId];
   const baseHp = ENEMIES[enemyId].hp;
   const hp = elite ? Math.round((baseHp * (100 + RULES.eliteHpPercent)) / 100) : baseHp;
   return {
     enemyId,
     elite,
     turn: 0,
-    enemy: { hp, maxHp: hp, moveIndex: 0, strength: 0, guard: 0, poison: null, burn: null },
+    enemy: {
+      hp,
+      maxHp: hp,
+      moveIndex: 0,
+      strength: 0,
+      guard: 0,
+      frozen: firstActionCancelled > 0,
+      exposed: false,
+      provoked: false,
+      poison: null,
+      burn: null,
+    },
     player: {
       stamina: run.character.maxStamina,
-      stored: 0,
-      charges: 0,
+      stored: headStart > 0 && special === 'retaliate' ? RULES.headStartStored : 0,
+      charges: headStart > 0 && special === 'arcaneBlast' ? RULES.headStartCharges : 0,
       weaken: 0,
       poison: null,
       burn: null,
       attacksMade: 0,
+      specialsMade: 0,
       restedLastTurn: false,
       staminaRefillUsed: false,
+      secondWindUsed: false,
     },
   };
 }
@@ -62,7 +82,7 @@ export function createFight(run: RunState, enemyId: EnemyId, elite: boolean): Fi
 // --- What the screen can ask ---
 
 function currentMove(fight: FightState): EnemyMove {
-  return ENEMIES[fight.enemyId].pattern[fight.enemy.moveIndex];
+  return fight.enemy.frozen ? FROZEN : ENEMIES[fight.enemyId].pattern[fight.enemy.moveIndex];
 }
 
 const INTENT_KINDS: Record<EnemyMove['type'], Intent['kind']> = {
@@ -73,75 +93,123 @@ const INTENT_KINDS: Record<EnemyMove['type'], Intent['kind']> = {
   drainStamina: 'debuff',
   charge: 'charging',
   heal: 'healing',
+  frozen: 'frozen',
 };
 
-export function getIntent(fight: FightState): Intent {
+export function getIntent(run: RunState, fight: FightState): Intent {
   const move = currentMove(fight);
   const intent: Intent = { kind: INTENT_KINDS[move.type], move };
-  if (move.type === 'attack') intent.damage = enemyAttackDamage(fight, move.damage, 0);
+  if (move.type === 'attack') intent.damage = enemyAttackDamage(run, fight, move.damage, 0);
   return intent;
+}
+
+/** How much damage can be stored for Retaliate. */
+export function getStoredLimit(run: RunState): number {
+  return RULES.retaliateLimit + getPassives(run).storedLimitBonus;
 }
 
 export function getActions(run: RunState, fight: FightState): Record<ActionId, ActionInfo> {
   const { character } = run;
   const { player } = fight;
   const passives = getPassives(run);
-  const move = currentMove(fight);
-  const blockedWith = (percent: number) =>
-    move.type === 'attack' ? blockAttack(fight, move.damage, percent).blocked : undefined;
 
-  const attackCost = player.attacksMade < passives.freeAttacks ? 0 : RULES.attackCost;
-  const needsStamina = (cost: number) =>
-    player.stamina >= cost ? { available: true } : { available: false, reason: 'Not enough stamina' };
+  const attackCost = player.attacksMade < passives.freeAttacks ? 0 : RULES.attackCost + passives.attackCostBonus;
+  const missingStamina = character.maxStamina - player.stamina;
 
   return {
     attack: {
       action: 'attack',
-      staminaCost: attackCost,
       damage: attackDamage(run, fight),
-      ...needsStamina(attackCost),
+      ...payStamina(run, fight, attackCost),
     },
     defend: {
       action: 'defend',
-      staminaCost: RULES.defendCost,
-      blocked: blockedWith(character.block),
-      ...needsStamina(RULES.defendCost),
+      blocked: blockedWith(run, fight, getDefendPercent(run)),
+      ...payStamina(run, fight, RULES.defendCost + passives.defendCostBonus),
     },
     rest: {
       action: 'rest',
       staminaCost: 0,
-      staminaGain: Math.min(RULES.restStamina + passives.restBonus, character.maxStamina - player.stamina),
-      blocked: passives.restBlock > 0 ? blockedWith(passives.restBlock) : undefined,
+      // Rest is always possible, so its cost leaves at least 1 HP.
+      hpCost: Math.min(passives.restHpCost, character.hp - 1),
+      staminaGain:
+        passives.restFull > 0 ? missingStamina : Math.min(RULES.restStamina + passives.restBonus, missingStamina),
+      blocked: passives.restBlock > 0 ? blockedWith(run, fight, passives.restBlock) : undefined,
       available: true,
     },
     special: getSpecialInfo(run, fight),
   };
 }
 
+type Payment = Pick<ActionInfo, 'available' | 'reason' | 'staminaCost' | 'hpCost'>;
+
+/** With Blood Price, HP replaces missing stamina. */
+function payStamina(run: RunState, { player }: FightState, cost: number): Payment {
+  const missing = cost - player.stamina;
+  if (missing <= 0) return { available: true, staminaCost: cost, hpCost: 0 };
+  const { missingStaminaHp } = getPassives(run);
+  if (missingStaminaHp === 0) {
+    return { available: false, reason: 'Not enough stamina', staminaCost: cost, hpCost: 0 };
+  }
+  return { staminaCost: player.stamina, ...payHp(run, missing * missingStaminaHp) };
+}
+
+function payHp({ character }: RunState, hpCost: number): Pick<ActionInfo, 'available' | 'reason' | 'hpCost'> {
+  return hpCost < character.hp ? { available: true, hpCost } : { available: false, reason: 'Not enough HP', hpCost };
+}
+
+function blockedWith(run: RunState, fight: FightState, percent: number): number | undefined {
+  const move = currentMove(fight);
+  return move.type === 'attack' ? blockAttack(run, fight, move.damage, percent).blocked : undefined;
+}
+
 function getSpecialInfo(run: RunState, fight: FightState): ActionInfo {
   const { character } = run;
   const { player } = fight;
+  const passives = getPassives(run);
+  const free = { action: 'special', available: true, staminaCost: 0, hpCost: 0 } as const;
   switch (CLASSES[run.character.classId].special) {
-    case 'retaliate': {
-      const reason = player.stored < 1 ? 'No stored damage' : undefined;
-      return specialInfo(0, specialDamage(run, fight, player.stored), reason);
-    }
+    case 'retaliate':
+      return {
+        ...free,
+        damage: specialDamage(run, fight, player.stored),
+        blocked: passives.specialBlocks > 0 ? blockedWith(run, fight, getDefendPercent(run)) : undefined,
+        ...(player.stored < 1 && { available: false, reason: 'No stored damage' }),
+      };
     case 'arcaneBlast': {
-      const reason = player.charges < RULES.minCharges ? `Needs ${RULES.minCharges} charges` : undefined;
-      return specialInfo(0, specialDamage(run, fight, character.attack * player.charges), reason);
+      const missing = Math.max(RULES.minCharges - player.charges, 0);
+      const canPay = passives.missingChargeHp > 0;
+      const damage = specialDamage(run, fight, character.attack * (player.charges + (canPay ? missing : 0)));
+      if (missing === 0) return { ...free, damage };
+      if (canPay) return { ...free, damage, ...payHp(run, missing * passives.missingChargeHp) };
+      return { ...free, damage, available: false, reason: `Needs ${RULES.minCharges} charges` };
     }
     case 'backstab': {
-      const cost = RULES.backstabCost;
-      const isAttacked = currentMove(fight).type === 'attack';
-      const reason = isAttacked ? 'Enemy is attacking' : player.stamina < cost ? 'Not enough stamina' : undefined;
-      const base = (character.attack * RULES.backstabPercent) / 100 + RULES.backstabBonus;
-      return specialInfo(cost, specialDamage(run, fight, base, true), reason);
+      const attacked = isBackstabAttacked(run, fight);
+      const { attackedBackstabPercent, backstabStamina } = passives;
+      // While it isn't possible, the damage of the full Backstab is shown.
+      const isWeaker = attacked && attackedBackstabPercent > 0;
+      const base = isWeaker
+        ? (character.attack * attackedBackstabPercent) / 100
+        : (character.attack * RULES.backstabPercent) / 100 + RULES.backstabBonus;
+      const cost = backstabStamina > 0 ? 0 : RULES.backstabCost;
+      const reason =
+        attacked && !isWeaker ? 'Enemy is attacking' : player.stamina < cost ? 'Not enough stamina' : undefined;
+      return {
+        ...free,
+        staminaCost: cost,
+        staminaGain: Math.min(backstabStamina, character.maxStamina - player.stamina),
+        damage: specialDamage(run, fight, base, true),
+        ...(reason && { available: false, reason }),
+      };
     }
   }
 }
 
-function specialInfo(staminaCost: number, damage: number, reason?: string): ActionInfo {
-  return { action: 'special', staminaCost, damage, available: reason === undefined, reason };
+/** The enemy is about to attack, and Head Start doesn't help (any more). */
+function isBackstabAttacked(run: RunState, fight: FightState): boolean {
+  const ignoresIntent = getPassives(run).headStart > 0 && fight.player.specialsMade === 0;
+  return currentMove(fight).type === 'attack' && !ignoresIntent;
 }
 
 // --- Damage calculation ---
@@ -166,30 +234,48 @@ function attackDamage(run: RunState, fight: FightState): number {
   let base = run.character.attack;
   if (player.attacksMade === 0) base += passives.firstAttackBonus;
   if (player.restedLastTurn) base += passives.afterRestBonus;
-  return playerDamage(run, fight, base, finisherPercent(run, fight));
+  const exposed = fight.enemy.exposed ? passives.exposedPercent : 0;
+  return playerDamage(run, fight, base, passives.attackPercent + exposed + situationPercent(run, fight));
 }
 
 function specialDamage(run: RunState, fight: FightState, base: number, ignoresGuard = false): number {
   const { afterRestBonus, specialPercent } = getPassives(run);
   const bonus = fight.player.restedLastTurn ? afterRestBonus : 0;
-  return playerDamage(run, fight, base + bonus, specialPercent + finisherPercent(run, fight), ignoresGuard);
+  return playerDamage(run, fight, base + bonus, specialPercent + situationPercent(run, fight), ignoresGuard);
 }
 
-function finisherPercent(run: RunState, { enemy }: FightState): number {
-  const enemyIsLow = enemy.hp * 100 < enemy.maxHp * RULES.finisherBelowPercent;
-  return enemyIsLow ? getPassives(run).finisherPercent : 0;
+const isBelow = ({ hp, maxHp }: { hp: number; maxHp: number }, percent: number) => hp * 100 < maxHp * percent;
+
+/** Bonuses for Attack and Special that depend on how much HP is left. */
+function situationPercent(run: RunState, { enemy }: FightState): number {
+  const { finisherPercent, lastStandPercent } = getPassives(run);
+  return (
+    (isBelow(enemy, RULES.finisherBelowPercent) ? finisherPercent : 0) +
+    (isBelow(run.character, RULES.lastStandBelowPercent) ? lastStandPercent : 0)
+  );
 }
 
-function enemyAttackDamage(fight: FightState, moveDamage: number, block: number): number {
+function enemyAttackDamage(run: RunState, fight: FightState, moveDamage: number, block: number): number {
+  const { enemyDamagePercent, provokedPercent } = getPassives(run);
   const { enemy } = fight;
   const enraged = enemy.hp * 2 < enemy.maxHp ? (ENEMIES[fight.enemyId].enragedPercent ?? 0) : 0;
-  const bonus = (fight.elite ? RULES.eliteDamagePercent : 0) + enraged;
+  const provoked = enemy.provoked ? provokedPercent : 0;
+  const bonus = (fight.elite ? RULES.eliteDamagePercent : 0) + enraged + enemyDamagePercent + provoked;
   return Math.ceil(((moveDamage + enemy.strength) * (100 + bonus) * (100 - block)) / 10_000);
 }
 
-function blockAttack(fight: FightState, moveDamage: number, blockPercent: number): { blocked: number; taken: number } {
-  const taken = enemyAttackDamage(fight, moveDamage, blockPercent);
-  return { taken, blocked: enemyAttackDamage(fight, moveDamage, 0) - taken };
+/** Iron Skin comes last. What it takes off isn't blocked damage, so it can't be stored. */
+function blockAttack(
+  run: RunState,
+  fight: FightState,
+  moveDamage: number,
+  blockPercent: number,
+): { blocked: number; taken: number } {
+  const afterBlock = enemyAttackDamage(run, fight, moveDamage, blockPercent);
+  return {
+    blocked: enemyAttackDamage(run, fight, moveDamage, 0) - afterBlock,
+    taken: Math.max(afterBlock - getPassives(run).damageReduced, 0),
+  };
 }
 
 // --- Playing a turn ---
@@ -222,21 +308,21 @@ function playerActs(run: RunState, fight: FightState, info: ActionInfo, events: 
   const { enemy, player } = fight;
   events.push({ type: 'playerActed', action: info.action });
   changeStamina(run, fight, -info.staminaCost, events);
+  if (info.hpCost > 0) losePlayerHp(run, fight, info.hpCost, 0, 'cost', events);
 
   switch (info.action) {
     case 'attack':
-      damageEnemy(run, fight, info.damage ?? 0, 'attack', events);
+      enemy.exposed = false;
+      hitEnemy(run, fight, info.damage ?? 0, 'attack', events);
       player.attacksMade += 1;
-      if (CLASSES[run.character.classId].special === 'arcaneBlast') gainCharge(fight, events);
+      if (CLASSES[run.character.classId].special === 'arcaneBlast') gainCharges(fight, 1, events);
       break;
     case 'special':
-      // Each of these belongs to one class, and is always 0 for the others.
-      player.stored = 0;
-      player.charges = 0;
-      damageEnemy(run, fight, info.damage ?? 0, 'special', events);
+      useSpecial(run, fight, info, events);
       break;
     case 'rest':
       changeStamina(run, fight, info.staminaGain ?? 0, events);
+      gainCharges(fight, getPassives(run).chargesFromRest, events);
       break;
     case 'defend':
       break;
@@ -251,10 +337,70 @@ function playerActs(run: RunState, fight: FightState, info: ActionInfo, events: 
   player.restedLastTurn = info.action === 'rest';
 }
 
-function gainCharge(fight: FightState, events: GameEvent[]): void {
-  if (fight.player.charges >= RULES.maxCharges) return;
-  fight.player.charges += 1;
-  events.push({ type: 'chargesGained', amount: 1 });
+/** An effect that only one class can own is always 0 for the others, so nothing here checks the class. */
+function useSpecial(run: RunState, fight: FightState, info: ActionInfo, events: GameEvent[]): void {
+  const { enemy, player } = fight;
+  const passives = getPassives(run);
+  const provokes = passives.provokedPercent > 0 && isBackstabAttacked(run, fight);
+
+  player.stored = Math.floor((player.stored * passives.storedKeptPercent) / 100);
+  player.charges = passives.chargesKept;
+  player.specialsMade += 1;
+  events.push({ type: 'specialSpent', stored: player.stored, charges: player.charges });
+  hitEnemy(run, fight, info.damage ?? 0, 'special', events);
+  changeStamina(run, fight, info.staminaGain ?? 0, events);
+  if (enemy.hp === 0) return;
+
+  if (passives.freezingBlast > 0) {
+    enemy.frozen = true;
+    events.push({ type: 'enemyFrozen' });
+  }
+  if (provokes) {
+    enemy.provoked = true;
+    events.push({ type: 'enemyProvoked' });
+  }
+  if (passives.exposedPercent > 0) {
+    enemy.exposed = true;
+    events.push({ type: 'enemyExposed' });
+  }
+  if (passives.backstabPoisonTurns > 0) {
+    enemy.poison = { damage: passives.backstabPoisonDamage, turns: passives.backstabPoisonTurns };
+    events.push({ type: 'statusApplied', target: 'enemy', status: 'poison', ...enemy.poison });
+  }
+}
+
+/** An Attack or a Special, with everything that heals the player for it. */
+function hitEnemy(
+  run: RunState,
+  fight: FightState,
+  amount: number,
+  source: 'attack' | 'special',
+  events: GameEvent[],
+): void {
+  const { healOnAttack, healPercent, specialHealPercent } = getPassives(run);
+  const lost = damageEnemy(run, fight, amount, source, events);
+  const percent = healPercent + (source === 'special' ? specialHealPercent : 0);
+  const flat = source === 'attack' && lost > 0 ? healOnAttack : 0;
+  healPlayer(run, Math.floor((lost * percent) / 100) + flat, events);
+}
+
+function healPlayer(run: RunState, amount: number, events: GameEvent[]): void {
+  const healed = healCharacter(run.character, amount);
+  if (healed > 0) events.push({ type: 'healed', target: 'player', amount: healed });
+}
+
+function gainCharges(fight: FightState, amount: number, events: GameEvent[]): void {
+  const gained = Math.min(amount, RULES.maxCharges - fight.player.charges);
+  if (gained <= 0) return;
+  fight.player.charges += gained;
+  events.push({ type: 'chargesGained', amount: gained });
+}
+
+function storeDamage(run: RunState, fight: FightState, amount: number, events: GameEvent[]): void {
+  const stored = Math.min(amount, getStoredLimit(run) - fight.player.stored);
+  if (stored <= 0) return;
+  fight.player.stored += stored;
+  events.push({ type: 'damageStored', amount: stored });
 }
 
 function enemyActs(run: RunState, fight: FightState, action: ActionId, events: GameEvent[]): FightResult {
@@ -287,6 +433,9 @@ function enemyActs(run: RunState, fight: FightState, action: ActionId, events: G
       break;
     case 'charge':
       break;
+    case 'frozen':
+      enemy.frozen = false;
+      break;
   }
   return 'ongoing';
 }
@@ -298,18 +447,18 @@ function enemyAttacks(
   action: ActionId,
   events: GameEvent[],
 ): FightResult {
-  const { player } = fight;
-  const { restBlock, thorns } = getPassives(run);
-  const blockPercent = action === 'defend' ? run.character.block : action === 'rest' ? restBlock : 0;
-  const { taken, blocked } = blockAttack(fight, move.damage, blockPercent);
+  const { enemy, player } = fight;
+  const { restBlock, specialBlocks, storesDamageTaken, thorns } = getPassives(run);
+  const defends = action === 'defend' || (action === 'special' && specialBlocks > 0);
+  const blockPercent = defends ? getDefendPercent(run) : action === 'rest' ? restBlock : 0;
+  const { taken, blocked } = blockAttack(run, fight, move.damage, blockPercent);
+  enemy.provoked = false;
 
-  const lost = damagePlayer(run, fight, taken, blocked, 'enemyAttack', events);
+  const lost = losePlayerHp(run, fight, taken, blocked, 'enemyAttack', events);
   if (run.character.hp === 0) return 'lost';
 
-  if (action === 'defend' && blocked > 0 && CLASSES[run.character.classId].special === 'retaliate') {
-    const stored = Math.min(blocked, RULES.retaliateLimit - player.stored);
-    player.stored += stored;
-    if (stored > 0) events.push({ type: 'damageStored', amount: stored });
+  if (CLASSES[run.character.classId].special === 'retaliate') {
+    storeDamage(run, fight, (action === 'defend' ? blocked : 0) + (storesDamageTaken > 0 ? lost : 0), events);
   }
 
   if (move.drainPercent) healEnemy(fight, Math.floor((lost * move.drainPercent) / 100), events);
@@ -340,7 +489,7 @@ function tickStatus(run: RunState, fight: FightState, status: 'poison' | 'burn',
   }
   const onPlayer = fight.player[status];
   if (onPlayer) {
-    damagePlayer(run, fight, onPlayer.damage, 0, status, events);
+    losePlayerHp(run, fight, onPlayer.damage, 0, status, events);
     fight.player[status] = oneTurnLess(onPlayer);
     if (run.character.hp === 0) return 'lost';
   }
@@ -362,17 +511,19 @@ function changeStamina(run: RunState, fight: FightState, amount: number, events:
   if (changed !== 0) events.push({ type: 'staminaChanged', amount: changed });
 }
 
+/** Returns the HP actually lost. */
 function damageEnemy(
   run: RunState,
   fight: FightState,
   amount: number,
   source: DamageSource,
   events: GameEvent[],
-): void {
+): number {
   const lost = Math.min(amount, fight.enemy.hp);
   fight.enemy.hp -= lost;
   run.summary.damageDealt += lost;
   events.push({ type: 'damage', target: 'enemy', amount, blocked: 0, source });
+  return lost;
 }
 
 function healEnemy(fight: FightState, amount: number, events: GameEvent[]): void {
@@ -381,8 +532,8 @@ function healEnemy(fight: FightState, amount: number, events: GameEvent[]): void
   if (healed > 0) events.push({ type: 'healed', target: 'enemy', amount: healed });
 }
 
-/** Returns the HP actually lost. */
-function damagePlayer(
+/** Damage, or a cost of the player's own effects. Returns the HP actually lost. */
+function losePlayerHp(
   run: RunState,
   fight: FightState,
   amount: number,
@@ -391,21 +542,29 @@ function damagePlayer(
   events: GameEvent[],
 ): number {
   const { character } = run;
-  const before = character.hp;
-  const lost = Math.min(amount, before);
+  const { player } = fight;
+  const { secondWindHeal, staminaRefillBelowPercent } = getPassives(run);
+  const wasLow = isBelow(character, RULES.secondWindBelowPercent);
+  const lost = Math.min(amount, character.hp);
   character.hp -= lost;
   events.push({ type: 'damage', target: 'player', amount, blocked, source });
 
-  const limit = getPassives(run).staminaRefillBelowPercent * character.maxHp;
-  if (character.hp * 100 < limit && character.hp > 0 && !fight.player.staminaRefillUsed) {
-    fight.player.staminaRefillUsed = true;
+  const revived = character.hp === 0 && revive(run, events);
+  if (character.hp === 0) return lost;
+
+  if (source !== 'cost' && isBelow(character, staminaRefillBelowPercent) && !player.staminaRefillUsed) {
+    player.staminaRefillUsed = true;
     changeStamina(run, fight, character.maxStamina, events);
+  }
+  const fellLow = !wasLow && !revived && isBelow(character, RULES.secondWindBelowPercent);
+  if (secondWindHeal > 0 && fellLow && !player.secondWindUsed) {
+    player.secondWindUsed = true;
+    healPlayer(run, secondWindHeal, events);
   }
   return lost;
 }
 
 /** Effects that happen after a won fight, before XP. */
 export function healAfterFight(run: RunState, events: GameEvent[]): void {
-  const healed = healCharacter(run.character, getPassives(run).healAfterFight);
-  if (healed > 0) events.push({ type: 'healed', target: 'player', amount: healed });
+  healPlayer(run, getPassives(run).healAfterFight, events);
 }

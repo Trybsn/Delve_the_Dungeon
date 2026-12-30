@@ -50,11 +50,14 @@ describe('a run', () => {
   test.each([
     [1, 'slimeKing'],
     [2, 'necromancer'],
-  ] as const)('beating the boss of floor %i heals to full and opens the next floor', (floor, enemy) => {
+  ] as const)('beating the boss of floor %i heals to full, and its reward opens the next floor', (floor, enemy) => {
     const before = startFight({ ...lastHit, enemy, character: { hp: 10, xp: 15 } });
     before.floor = floor;
     before.visited = ['1-1', 'boss'];
-    const { run, events } = play(before, 'attack');
+    const won = play(before, 'attack').run;
+    if (won.phase.type !== 'reward') throw new Error('Expected a reward');
+    won.phase.options = ['ironSkin', 'warBanner'];
+    const { run, events } = applyChoice(won, { type: 'reward', rewardId: 'ironSkin' });
     expect(run).toMatchObject({ floor: floor + 1, visited: [], phase: { type: 'map' } });
     expect(run.character).toMatchObject({ hp: 50, xp: 15, level: 1 }); // bosses give no XP
     expect(run.map).not.toEqual(before.map);
@@ -86,8 +89,8 @@ describe('a run', () => {
 
   test.each([
     ['knight', { hp: 48, attack: 8, block: 65 }],
-    ['mage', { hp: 25, attack: 12, block: 40 }],
-    ['rogue', { hp: 40, attack: 6, block: 50 }],
+    ['mage', { hp: 28, attack: 12, block: 40 }],
+    ['rogue', { hp: 44, attack: 6, block: 50 }],
   ] as const)('the %s starts with its own stats', (classId, stats) => {
     expect(createRun(classId, 1).character).toMatchObject({ classId, maxHp: stats.hp, maxStamina: 3, ...stats });
   });

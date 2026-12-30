@@ -1,4 +1,4 @@
-import { alertController } from '@ionic/vue';
+import { alertController, modalController } from '@ionic/vue';
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import type { RouteRecordRaw } from 'vue-router';
 
@@ -6,6 +6,7 @@ import { useRunStore } from '../stores/run';
 import ClassPage from '../views/ClassPage.vue';
 import CreditsPage from '../views/CreditsPage.vue';
 import MenuPage from '../views/MenuPage.vue';
+import ResultsPage from '../views/ResultsPage.vue';
 import RunPage from '../views/RunPage.vue';
 
 const routes: RouteRecordRaw[] = [
@@ -14,6 +15,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/new', component: ClassPage },
   // Every phase of a run has the same address, so going back can't return to an earlier choice.
   { path: '/run', component: RunPage },
+  { path: '/results', component: ResultsPage },
   { path: '/credits', component: CreditsPage },
 ];
 
@@ -25,7 +27,7 @@ const router = createRouter({
 async function confirmLeaving(): Promise<boolean> {
   const alert = await alertController.create({
     header: 'Leave this run?',
-    message: 'You can continue it from the main menu until you close the game.',
+    message: 'You can continue it from the main menu. If you close the game during a fight, that fight starts again.',
     buttons: [
       { text: 'Stay', role: 'cancel' },
       { text: 'Leave', role: 'leave' },
@@ -43,6 +45,11 @@ router.beforeEach(async (to, from) => {
   if (to.path === '/run' && !store.run) return '/menu';
   if (from.path === '/run' && to.path !== '/run' && store.canContinue) {
     if (asking) return false;
+    // Going back from the map only closes it.
+    if (await modalController.getTop()) {
+      await modalController.dismiss();
+      return false;
+    }
     asking = true;
     const leave = await confirmLeaving();
     asking = false;

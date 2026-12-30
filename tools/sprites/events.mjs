@@ -197,6 +197,89 @@ function trappedChest() {
   return c;
 }
 
+function oldMaster() {
+  const c = new Canvas(32);
+  // Mat
+  c.part((p) => p.rect(3, 28, 26, 2, byColumn([10, 22], ['r', 'R', 'A'])));
+  // Candles
+  for (const [x, height] of [
+    [1, 7],
+    [28, 5],
+  ]) {
+    c.part((p) => p.rect(x, 28 - height, 3, height, byColumn([x + 1, x + 2], ['w', 'w', 'W'])));
+    c.stamp(x, 22 - height, ['.r.', '.Y.', 'YyY', 'yyy', '.w.']);
+  }
+  // Crossed legs
+  c.part((p) => {
+    p.ball(9.5, 25.5, 5, 2.8, ['C', 'C', 'e', 'e']);
+    p.ball(21.5, 25.5, 5, 2.8, ['C', 'e', 'e', 'e']);
+    p.rect(9, 26, 13, 2, 'e');
+  });
+  // Robe
+  c.part((p) => {
+    p.poly(
+      [
+        [12, 13],
+        [19, 13],
+        [23, 17],
+        [22, 25],
+        [9, 25],
+        [8, 17],
+      ],
+      byColumn([12, 20], ['C', 'C', 'e']),
+    );
+    p.rect(9, 22, 14, 2, byColumn([17], ['y', 'Y'])); // belt
+  });
+  // Sleeves, and hands resting on the knees
+  c.part((p) =>
+    p.tube(
+      [
+        [9, 16, 2],
+        [7, 20, 2.2],
+        [8, 23, 1.8],
+      ],
+      'C',
+    ),
+  );
+  c.part((p) =>
+    p.tube(
+      [
+        [22, 16, 2],
+        [24, 20, 2.2],
+        [23, 23, 1.8],
+      ],
+      'e',
+    ),
+  );
+  c.part((p) => p.rect(7, 24, 3, 2, 't'));
+  c.part((p) => p.rect(22, 24, 3, 2, 't'));
+  // Head
+  c.part((p) => {
+    p.ball(15.5, 7.5, 5, 5.6, ['t', 't', 't', 'b']);
+    p.rect(9, 7, 1, 3, 't');
+    p.rect(21, 7, 1, 3, 'b');
+  });
+  // Top knot, eyebrows, closed eyes, moustache and a long beard
+  c.part((p) => p.ball(15.5, 1.8, 1.8, 1.6, ['w', 'w', 'W', 'W']));
+  c.part((p) =>
+    p.poly(
+      [
+        [11, 10],
+        [20, 10],
+        [19, 15],
+        [16, 20],
+        [15, 20],
+        [12, 15],
+      ],
+      byColumn([14, 18], ['w', 'w', 'W']),
+    ),
+  );
+  c.line(15, 14, 15, 18, 'W');
+  c.stamp(11, 6, ['www..wwww', '.........', 'kkk..kkk.', '...tt....', '.wwttwww.', 'www..wwww']);
+  c.rect(14, 12, 4, 1, 'R');
+  return c;
+}
+
 function woundedTraveller() {
   const c = new Canvas(32);
   // Open pack with supplies
@@ -438,6 +521,7 @@ export const EVENT_SPRITES = {
   bloodAltar,
   gambler,
   trappedChest,
+  oldMaster,
   woundedTraveller,
   cursedIdol,
   trainingDummy,

@@ -238,6 +238,13 @@ defineProps<{
   }
 }
 
+/* All statuses at once fit next to the sprite of a normal enemy. */
+@media (max-width: 400px) {
+  .statuses {
+    column-gap: 0.4375rem;
+  }
+}
+
 @media (max-height: 700px) {
   .fighter {
     row-gap: 0.25rem;

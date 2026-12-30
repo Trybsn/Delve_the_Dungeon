@@ -19,11 +19,13 @@ import type {
   FightState,
   GameEvent,
   RunState,
+  RewardId,
   UpgradeId,
 } from '@/engine';
 import { createRun, getActions, getIntent, getEventChoices, getReachableChambers } from '@/engine';
 import { canChangeStats, changeStats, getPassives, healCharacter } from '@/engine/character';
 import { createFight, playTurn } from '@/engine/combat';
+import { gainReward, getMissingSpecialChanges } from '@/engine/rewards';
 import { rollOffer } from '@/engine/upgrades';
 
 /**
@@ -38,20 +40,27 @@ export type Values = Record<string, number>;
 export type PathStyle = 'weigh' | 'fights' | 'random';
 
 /**
- * Four kinds of people. The careful one plans well ahead, and the rash one also makes a random move in
- * 1 of 10 turns. All of them choose upgrades and paths equally well.
+ * Five kinds of people. The careful one plans well ahead, the smart one a little less, and the rash one also
+ * makes a random move in 1 of 10 turns. All of them choose upgrades and paths equally well.
  */
 export const PLAYERS = {
   /** Doesn't plan at all, see `actByInstinct`. */
   instinct: { turnsAhead: 0, mistakesPercent: 0 },
   rash: { turnsAhead: 2, mistakesPercent: 10 },
   normal: { turnsAhead: 2, mistakesPercent: 0 },
+  smart: { turnsAhead: 3, mistakesPercent: 0 },
   careful: { turnsAhead: 4, mistakesPercent: 0 },
 };
 export type PlayerKind = keyof typeof PLAYERS;
 
 /** The planned result of a possible fight is a bit too good for a person, who makes mistakes. */
 const MISTAKES_PERCENT = 3;
+
+/**
+ * After this many turns, the player stops planning and acts by instinct. With Aegis, it would otherwise block
+ * forever, because every plan of a few turns looks better with one more Defend.
+ */
+const PATIENCE = 40;
 
 // --- Fights ---
 
@@ -127,7 +136,7 @@ function lookAhead(position: Position, turns: number): { value: number; action: 
 function actByInstinct(run: RunState, fight: FightState): ActionId {
   const { attack, defend, special } = getActions(run, fight);
   const { hp, guard } = fight.enemy;
-  const hit = getIntent(fight).damage ?? 0;
+  const hit = getIntent(run, fight).damage ?? 0;
   const kills = ({ available, damage }: typeof attack) => available && (damage ?? 0) >= hp;
   if (kills(special)) return 'special';
   if (kills(attack)) return 'attack';
@@ -151,7 +160,7 @@ export function bestFightResult(run: RunState, fight: FightState, width: number)
         const { hp } = next.run.character;
         if (result === 'lost' || (best !== null && hp <= best)) continue;
         if (result === 'won') best = hp;
-        else found.set(JSON.stringify([hp, next.fight]), { ...next, value: judgePosition(next) });
+        else found.set(JSON.stringify([hp, next.run.phoenixUsed, next.fight]), { ...next, value: judgePosition(next) });
       }
     }
     const limit = best;
@@ -169,7 +178,15 @@ export function measure(run: RunState): Values {
   // HP is worth more shortly before the boss, so it is measured separately for each row.
   const row = Math.min(run.visited.length, RULES.mapRows);
   const upgrades = Object.entries(run.upgrades).filter(([id]) => UPGRADES[id as UpgradeId].passives);
-  return { [`hp${row}`]: hp, maxHp, attack, block, xp: xp / RULES.xpPerLevel, ...Object.fromEntries(upgrades) };
+  const rewards = [...run.relics, ...run.specialChanges].map((id) => [id, 1]);
+  return {
+    [`hp${row}`]: hp,
+    maxHp,
+    attack,
+    block,
+    xp: xp / RULES.xpPerLevel,
+    ...Object.fromEntries([...upgrades, ...rewards]),
+  };
 }
 
 const judge = (run: RunState, values: Values): number =>
@@ -179,6 +196,14 @@ function withUpgrade(run: RunState, id: UpgradeId): RunState {
   const next = copyRun(run);
   next.upgrades = { ...run.upgrades, [id]: (run.upgrades[id] ?? 0) + 1 };
   changeStats(next.character, UPGRADES[id].stats ?? {});
+  return next;
+}
+
+/** The character after gaining a reward. The run of the player and its randomness stay as they are. */
+function withReward(run: RunState, id: RewardId): RunState {
+  const next = JSON.parse(JSON.stringify(run)) as RunState;
+  next.rng = { seed: 0, position: 0 }; // it can't know what Monkey's Paw will give
+  gainReward(next, id, []);
   return next;
 }
 
@@ -210,6 +235,10 @@ function judgeEffects(run: RunState, effects: EventEffect[], values: Values, off
     if (effect.type === 'stats' && canChangeStats(character, effect.change)) changeStats(character, effect.change);
     if (effect.type === 'chooseUpgrade') upgrades += offer.chosen;
     if (effect.type === 'randomUpgrade') upgrades += offer.random;
+    if (effect.type === 'randomSpecialChange') {
+      const missing = getMissingSpecialChanges(run);
+      upgrades += missing.reduce((sum, id) => sum + (values[id] ?? 0), 0) / missing.length;
+    }
   }
   return character.hp <= 0 ? -20 : judge(next, values) + upgrades;
 }
@@ -335,8 +364,10 @@ export function playCarefully(classId: ClassId, seed: number, options: CarefulOp
           const possible = Object.values(getActions(run, phase.fight)).filter(({ available }) => available);
           return { type: 'action', action: pickRandom(possible).action };
         }
-        const action =
-          turnsAhead > 0 ? lookAhead({ run, fight: phase.fight }, turnsAhead).action : actByInstinct(run, phase.fight);
+        const plans = turnsAhead > 0 && phase.fight.turn < PATIENCE;
+        const action = plans
+          ? lookAhead({ run, fight: phase.fight }, turnsAhead).action
+          : actByInstinct(run, phase.fight);
         return { type: 'action', action };
       }
       case 'event': {
@@ -352,6 +383,12 @@ export function playCarefully(classId: ClassId, seed: number, options: CarefulOp
           ? pickRandom(phase.options)
           : best(phase.options, (id) => judge(withUpgrade(run, id), values));
         return { type: 'upgrade', upgradeId };
+      }
+      case 'reward': {
+        const rewardId = explores
+          ? pickRandom(phase.options)
+          : best(phase.options, (id) => judge(withReward(run, id), values));
+        return { type: 'reward', rewardId };
       }
       default:
         throw new Error('The run is over');

@@ -1,4 +1,15 @@
-import type { ActionId, Character, ClassId, EnemyId, FightState, GameEvent, RunState, UpgradeId } from '@/engine';
+import type {
+  ActionId,
+  Character,
+  ClassId,
+  EnemyId,
+  FightState,
+  GameEvent,
+  RelicId,
+  RunState,
+  SpecialChangeId,
+  UpgradeId,
+} from '@/engine';
 import { applyChoice, createRun } from '@/engine';
 import { createFight } from '@/engine/combat';
 
@@ -8,6 +19,9 @@ export interface FightSetup {
   elite?: boolean;
   character?: Partial<Character>;
   upgrades?: Partial<Record<UpgradeId, number>>;
+  /** Only their lasting effects. Stat changes happen when a reward is gained. */
+  relics?: RelicId[];
+  specialChanges?: SpecialChangeId[];
   enemyState?: Partial<FightState['enemy']>;
   playerState?: Partial<FightState['player']>;
 }
@@ -27,6 +41,8 @@ export function startFight(setup: FightSetup = {}): RunState {
   const run = setup.classId ? createRun(setup.classId, 1) : createTestRun();
   Object.assign(run.character, setup.character);
   run.upgrades = setup.upgrades ?? {};
+  run.relics = setup.relics ?? [];
+  run.specialChanges = setup.specialChanges ?? [];
   const fight = createFight(run, setup.enemy ?? 'slime', setup.elite ?? false);
   Object.assign(fight.enemy, setup.enemyState);
   Object.assign(fight.player, setup.playerState);

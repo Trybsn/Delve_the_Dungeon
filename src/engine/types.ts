@@ -37,9 +37,55 @@ export type UpgradeId =
   | 'guardBreaker'
   | 'clearMind'
   | 'glassEdge'
-  | 'heavyArmour';
+  | 'heavyArmour'
+  | 'endurance'
+  | 'leech'
+  | 'lastStand'
+  | 'secondWind'
+  | 'headStart'
+  | 'bloodPrice'
+  | 'bloodPact';
+export type SpecialChangeId =
+  | 'bloodShield'
+  | 'grudge'
+  | 'bulwark'
+  | 'martyr'
+  | 'residualMana'
+  | 'frozenBlast'
+  | 'focus'
+  | 'bloodMagic'
+  | 'shadowStep'
+  | 'poisonedBlade'
+  | 'exposedWeakness'
+  | 'opportunist';
+export type RelicId =
+  | 'giantsBelt'
+  | 'warBanner'
+  | 'ironSkin'
+  | 'endlessFlask'
+  | 'phoenixFeather'
+  | 'runedFocus'
+  | 'frozenHourglass'
+  | 'vampireFang'
+  | 'executionersAxe'
+  | 'berserkerMask'
+  | 'glassCrown'
+  | 'restlessHeart'
+  | 'leadBoots'
+  | 'demonContract'
+  | 'monkeysPaw'
+  | 'aegis';
+/** Everything a boss can give. */
+export type RewardId = SpecialChangeId | RelicId;
 export type EventId =
-  'healingFountain' | 'bloodAltar' | 'gambler' | 'trappedChest' | 'woundedTraveller' | 'cursedIdol' | 'trainingDummy';
+  | 'healingFountain'
+  | 'bloodAltar'
+  | 'gambler'
+  | 'trappedChest'
+  | 'oldMaster'
+  | 'woundedTraveller'
+  | 'cursedIdol'
+  | 'trainingDummy';
 
 export type Rarity = 'common' | 'uncommon' | 'rare';
 export type ActionId = 'attack' | 'defend' | 'rest' | 'special';
@@ -53,6 +99,11 @@ export interface StatChange {
   /** Percentage points. */
   block?: number;
   maxStamina?: number;
+  /** % of the current value. */
+  maxHpPercent?: number;
+  blockPercent?: number;
+  /** Sets block to this value, and ignores its limit. */
+  blockTo?: number;
 }
 
 /** Lasting effects. The values from everything the player owns are added together. */
@@ -80,6 +131,67 @@ export interface Passives {
   guardReversed: number;
   /** Turns removed from Poison, Burn and Weaken on the player. */
   statusTurnsReduced: number;
+  /** HP healed by an Attack that deals damage. */
+  healOnAttack: number;
+  /** Extra damage of Attack and Special while the player is low on HP. */
+  lastStandPercent: number;
+  /** HP healed the first time HP falls low in a fight. */
+  secondWindHeal: number;
+  /** If above 0, each fight starts with the Special partly ready. */
+  headStart: number;
+  /** HP that replaces 1 missing stamina for Attack and Defend. 0 means that it isn't possible. */
+  missingStaminaHp: number;
+
+  // Special changes of the Knight
+  /** Part of the damage of the Special that heals the player. */
+  specialHealPercent: number;
+  storedLimitBonus: number;
+  /** Part of the stored damage that Retaliate keeps. */
+  storedKeptPercent: number;
+  /** If above 0, the Special also blocks like Defend. */
+  specialBlocks: number;
+  /** If above 0, damage taken from attacks is stored too. */
+  storesDamageTaken: number;
+  /** Percentage points that Defend blocks less. */
+  defendBlockReduced: number;
+  // Special changes of the Mage
+  chargesKept: number;
+  /** If above 0, Arcane Blast cancels the enemy's action. */
+  freezingBlast: number;
+  chargesFromRest: number;
+  /** HP that replaces 1 missing charge. 0 means that it isn't possible. */
+  missingChargeHp: number;
+  // Special changes of the Rogue
+  /** If above 0, Backstab restores this much stamina instead of costing any. */
+  backstabStamina: number;
+  backstabPoisonDamage: number;
+  backstabPoisonTurns: number;
+  /** Extra damage of the next Attack after a Backstab. */
+  exposedPercent: number;
+  /** Damage of Backstab against an attacking enemy, in % of the attack value. 0 means that it isn't possible. */
+  attackedBackstabPercent: number;
+  /** Extra damage of the enemy's attack after such a Backstab. */
+  provokedPercent: number;
+
+  // Relics
+  /** Damage taken off every hit after blocking. */
+  damageReduced: number;
+  /** If above 0, Rest restores all stamina. */
+  restFull: number;
+  /** If above 0, the player returns with this % of HP instead of dying, once per run. */
+  revivePercent: number;
+  /** If above 0, the first action of each enemy is cancelled. */
+  firstActionCancelled: number;
+  /** Part of the damage of Attack and Special that heals the player. */
+  healPercent: number;
+  attackPercent: number;
+  attackCostBonus: number;
+  defendCostBonus: number;
+  /** Extra damage of enemy attacks. */
+  enemyDamagePercent: number;
+  restHpCost: number;
+  /** If above 0, level-ups don't heal. */
+  noLevelHeal: number;
 }
 
 export interface ClassDef {
@@ -96,7 +208,7 @@ export interface StatusEffect {
 }
 
 /** Everything that can be shown as active on a fighter. */
-export type StatusId = 'guard' | 'strength' | 'enraged' | 'weaken' | 'poison' | 'burn';
+export type StatusId = 'guard' | 'strength' | 'enraged' | 'exposed' | 'weaken' | 'poison' | 'burn';
 
 export type EnemyMove = { name: string } & (
   | {
@@ -113,6 +225,8 @@ export type EnemyMove = { name: string } & (
   | { type: 'strength'; amount: number }
   | { type: 'heal'; amount: number }
   | { type: 'charge' }
+  /** Replaces a cancelled move. It is never part of a pattern. */
+  | { type: 'frozen' }
 );
 
 export interface EnemyDef {
@@ -129,19 +243,36 @@ export interface FloorDef {
   boss: EnemyId;
 }
 
-export interface UpgradeDef {
+/** What upgrades, relics and Special changes have in common. */
+export interface EffectDef {
   name: string;
-  rarity: Rarity;
-  /** What the lasting effects do. Stat changes are described from their numbers. */
-  description?: string;
-  /** How many times it can be owned. No value means no limit. */
-  limit?: number;
-  /** Has a real downside, so it is never given without a choice. */
+  /** What the lasting effects do. Stat changes are described from their numbers. It can depend on the class. */
+  description?: string | Record<ClassId, string>;
+  /** The bad side of the lasting effects. */
+  drawback?: string;
+  /** Has a real downside. Risky upgrades are never given without a choice. */
   risky?: boolean;
   /** No longer offered once block is at its maximum. */
   mainlyBlock?: boolean;
   stats?: StatChange;
   passives?: Partial<Passives>;
+}
+
+export interface UpgradeDef extends EffectDef {
+  rarity: Rarity;
+  /** How many times it can be owned. No value means no limit. */
+  limit?: number;
+}
+
+export interface SpecialChangeDef extends EffectDef {
+  classId: ClassId;
+}
+
+export interface RelicDef extends EffectDef {
+  /** Only offered to this class. */
+  classId?: ClassId;
+  /** Random upgrades gained at once. */
+  randomUpgrades?: number;
 }
 
 export type EventEffect =
@@ -151,7 +282,8 @@ export type EventEffect =
   | { type: 'gainXp'; amount: number }
   | { type: 'stats'; change: StatChange }
   | { type: 'chooseUpgrade' }
-  | { type: 'randomUpgrade' };
+  | { type: 'randomUpgrade' }
+  | { type: 'randomSpecialChange' };
 
 export interface EventOutcome {
   /** The chances of all outcomes of a choice add up to 100. */
@@ -216,6 +348,12 @@ export interface FightState {
     strength: number;
     /** Reduces the damage of the player's next action by this %. */
     guard: number;
+    /** Its current action is cancelled. */
+    frozen: boolean;
+    /** The player's next Attack deals more damage. */
+    exposed: boolean;
+    /** Its current attack deals more damage. */
+    provoked: boolean;
     poison: StatusEffect | null;
     burn: StatusEffect | null;
   };
@@ -230,8 +368,10 @@ export interface FightState {
     poison: StatusEffect | null;
     burn: StatusEffect | null;
     attacksMade: number;
+    specialsMade: number;
     restedLastTurn: boolean;
     staminaRefillUsed: boolean;
+    secondWindUsed: boolean;
   };
 }
 
@@ -240,6 +380,7 @@ export type Phase =
   | { type: 'fight'; fight: FightState }
   | { type: 'event'; eventId: EventId }
   | { type: 'upgrade'; source: 'level' | 'event'; options: UpgradeId[] }
+  | { type: 'reward'; options: RewardId[] }
   | { type: 'victory' }
   | { type: 'defeat' };
 
@@ -253,6 +394,10 @@ export interface RunState {
   phase: Phase;
   character: Character;
   upgrades: Partial<Record<UpgradeId, number>>;
+  relics: RelicId[];
+  specialChanges: SpecialChangeId[];
+  /** The Phoenix Feather only works once per run. */
+  phoenixUsed: boolean;
   summary: { enemiesDefeated: number; damageDealt: number; turns: number };
 }
 
@@ -262,10 +407,11 @@ export type Choice =
   | { type: 'enterChamber'; chamberId: string }
   | { type: 'action'; action: ActionId }
   | { type: 'event'; choiceId: string }
-  | { type: 'upgrade'; upgradeId: UpgradeId };
+  | { type: 'upgrade'; upgradeId: UpgradeId }
+  | { type: 'reward'; rewardId: RewardId };
 
 export type Side = 'player' | 'enemy';
-export type DamageSource = 'attack' | 'special' | 'enemyAttack' | 'thorns' | 'poison' | 'burn' | 'event';
+export type DamageSource = 'attack' | 'special' | 'enemyAttack' | 'thorns' | 'poison' | 'burn' | 'event' | 'cost';
 
 /** Things that happened, in order. The screen plays them as animations. */
 export type GameEvent =
@@ -278,6 +424,14 @@ export type GameEvent =
   | { type: 'staminaChanged'; amount: number }
   | { type: 'damageStored'; amount: number }
   | { type: 'chargesGained'; amount: number }
+  /** What is left of the stored damage and charges after a Special. */
+  | { type: 'specialSpent'; stored: number; charges: number }
+  /** The enemy's current action is cancelled. */
+  | { type: 'enemyFrozen' }
+  | { type: 'enemyExposed' }
+  | { type: 'enemyProvoked' }
+  /** The Phoenix Feather returned the player with this HP. */
+  | { type: 'revived'; hp: number }
   | { type: 'guardStarted'; percent: number }
   | { type: 'guardEnded' }
   | { type: 'statusApplied'; target: Side; status: 'poison' | 'burn' | 'weaken'; damage?: number; turns: number }
@@ -286,6 +440,8 @@ export type GameEvent =
   | { type: 'xpGained'; amount: number }
   | { type: 'levelUp'; level: number }
   | { type: 'upgradeGained'; upgradeId: UpgradeId }
+  | { type: 'rewardOffered' }
+  | { type: 'rewardGained'; rewardId: RewardId }
   | { type: 'statsChanged'; change: StatChange }
   | { type: 'eventOutcome'; outcomeIndex: number }
   | { type: 'floorReached'; floor: number }

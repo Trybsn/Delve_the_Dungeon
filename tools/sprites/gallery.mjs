@@ -1,56 +1,22 @@
 /**
- * Writes every class, enemy, event and status effect to gallery/ as an enlarged PNG, together with one
+ * Writes every class, enemy, event, status effect, upgrade, Special change and relic to gallery/ as an enlarged PNG, together with one
  * page that shows them all. The folder is only for looking at the sprites. The game doesn't use it.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { crc32, deflateSync } from 'node:zlib';
 
 import { FLOORS } from '../../src/content/floors.ts';
-import { PALETTE } from '../../src/sprites/palette.ts';
+
+import { toPng } from './png.mjs';
 
 const ROOT = new URL('../../gallery/', import.meta.url);
 const BACKGROUND = '#2e2850'; // the wall of the dungeon, as in the game
 const MARGIN = 2;
 
-const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-
-function chunk(type, data) {
-  const body = Buffer.concat([Buffer.from(type), data]);
-  const result = Buffer.alloc(body.length + 8);
-  result.writeUInt32BE(data.length, 0);
-  body.copy(result, 4);
-  result.writeUInt32BE(crc32(body), body.length + 4);
-  return result;
-}
-
-/** A PNG in which every pixel of the sprite is a square of `scale` pixels. */
-function toPng(rows, scale) {
-  const [width, height] = [rows[0].length, rows.length].map((size) => (size + 2 * MARGIN) * scale);
-  const line = (y) => {
-    const row = rows[Math.floor(y / scale) - MARGIN] ?? '';
-    const colors = Array.from({ length: width }, (_, x) =>
-      rgb(PALETTE[row[Math.floor(x / scale) - MARGIN]] ?? BACKGROUND),
-    );
-    return [0, ...colors.flat()]; // each line starts with its filter, which is none
-  };
-  const pixels = Buffer.from(Array.from({ length: height }, (_, y) => line(y)).flat());
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 2, 0, 0, 0], 8); // 8 bits for each of red, green and blue
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(pixels)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
-
 /** slimeKing → Slime King */
 const toName = (id) => (id[0].toUpperCase() + id.slice(1)).replace(/([A-Z])/g, ' $1').trim();
 const toFile = (...parts) => parts.join(' ').toLowerCase().replaceAll(' ', '-');
 
-export function writeGallery({ classes, enemies, events, statuses }) {
+export function writeGallery({ classes, enemies, events, statuses, upgrades, specialChanges, relics }) {
   const sections = [
     { title: 'Classes', folder: 'classes', scale: 10, sprites: classes },
     // The floor comes first in the file name, so that a file manager shows them in the order of the game.
@@ -64,10 +30,13 @@ export function writeGallery({ classes, enemies, events, statuses }) {
     })),
     { title: 'Events', folder: 'events', scale: 10, sprites: events },
     { title: 'Status effects', folder: 'statuses', scale: 20, sprites: statuses },
+    { title: 'Upgrades', folder: 'upgrades', scale: 20, sprites: upgrades },
+    { title: 'Changes to the Special', folder: 'special-changes', scale: 20, sprites: specialChanges },
+    { title: 'Relics', folder: 'relics', scale: 20, sprites: relics },
   ];
 
   let html = '';
-  for (const folder of ['classes', 'enemies', 'events', 'statuses']) rmSync(new URL(folder, ROOT), { recursive: true, force: true });
+  for (const { folder } of sections) rmSync(new URL(folder, ROOT), { recursive: true, force: true });
   for (const { title, folder, scale, prefix, boss, sprites } of sections) {
     mkdirSync(new URL(folder, ROOT), { recursive: true });
     html += `<h2>${title}</h2>\n<div>\n`;
@@ -75,11 +44,11 @@ export function writeGallery({ classes, enemies, events, statuses }) {
       const name = toName(id);
       const rows = draw().toRows();
       const file = `${folder}/${toFile(...[prefix, id === boss && 'boss', name].filter(Boolean))}.png`;
-      writeFileSync(new URL(file, ROOT), toPng(rows, scale));
+      const [width, height] = [rows[0].length, rows.length].map((size) => (size + 2 * MARGIN) * scale);
+      writeFileSync(new URL(file, ROOT), toPng(rows, scale, BACKGROUND, width, height));
       // Half the size of the file. All pictures of a section have the same pixel size, so bosses are larger.
-      const [width, height] = [rows[0].length, rows.length].map((size) => ((size + 2 * MARGIN) * scale) / 2);
       const label = id === boss ? `${name} (boss)` : name;
-      html += `<a href="${file}"><img src="${file}" alt="" width="${width}" height="${height}">${label}</a>\n`;
+      html += `<a href="${file}"><img src="${file}" alt="" width="${width / 2}" height="${height / 2}">${label}</a>\n`;
     }
     html += '</div>\n';
   }

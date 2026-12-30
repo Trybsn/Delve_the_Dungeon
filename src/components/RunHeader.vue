@@ -10,7 +10,10 @@
       </InfoTip>
       <span>Floor {{ run.floor }}</span>
       <span>Level {{ run.character.level }}</span>
-      <button class="leave" type="button" @click="$emit('leave')">Menu</button>
+      <span class="buttons">
+        <button v-if="hasMap" class="open-map" type="button" @click="$emit('map')"><PixelIcon name="map" />Map</button>
+        <button class="leave" type="button" @click="$emit('leave')">Menu</button>
+      </span>
     </div>
     <div v-if="!compact" class="bars">
       <StatBar label="HP" :value="run.character.hp" :max="run.character.maxHp" color="var(--attack)" />
@@ -24,21 +27,28 @@ import { computed } from 'vue';
 
 import CharacterSprite from './CharacterSprite.vue';
 import InfoTip from './InfoTip.vue';
+import PixelIcon from './PixelIcon.vue';
 import StatBar from './StatBar.vue';
 
 import { CLASSES } from '@/content/classes';
 import { RULES } from '@/content/rules';
 import type { RunState } from '@/engine';
+import { getDefendPercent } from '@/engine';
 
-const { run } = defineProps<{ run: RunState; compact?: boolean }>();
-defineEmits<{ leave: [] }>();
+const { run } = defineProps<{
+  run: RunState;
+  compact?: boolean;
+  /** Shows a button that opens the map. */
+  hasMap?: boolean;
+}>();
+defineEmits<{ leave: []; map: [] }>();
 
 const stats = computed(() => {
-  const { attack, maxHp, block, maxStamina } = run.character;
+  const { attack, maxHp, maxStamina } = run.character;
   return [
     ['Attack damage', attack],
     ['Max HP', maxHp],
-    ['Block', `${block}%`],
+    ['Block', `${getDefendPercent(run)}%`],
     ['Max stamina', maxStamina],
   ];
 });
@@ -74,17 +84,30 @@ const stats = computed(() => {
 
 .line {
   display: flex;
-  gap: 1.25rem;
+  gap: 0.75rem;
   align-items: center;
   font-size: 1.125rem;
+  white-space: nowrap;
 }
 
-.leave {
+.buttons {
+  display: flex;
+  gap: 0.75rem;
+  margin-inline-start: auto;
+}
+
+.buttons button {
   min-width: 3rem;
   min-height: 3rem;
-  margin-inline-start: auto;
   color: var(--bone-dim);
   text-align: end;
+}
+
+.buttons .open-map {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  color: var(--torch);
 }
 
 .bars {

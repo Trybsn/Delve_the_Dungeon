@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import type { FightSetup } from '../engine/helpers';
 import { startFight } from '../engine/helpers';
 
 import { useFightPlayback } from '@/composables/useFightPlayback';
 import type { ActionId, RunState } from '@/engine';
-import { applyChoice } from '@/engine';
+import { applyChoice, getIntent } from '@/engine';
 
 const act = (run: RunState, action: ActionId) => applyChoice(run, { type: 'action', action });
 
@@ -26,6 +27,26 @@ describe('fight playback', () => {
     ['special', { classId: 'rogue', enemy: 'cultist' }],
     ['rest', { enemy: 'spider' }],
     ['rest', { enemy: 'necromancer', enemyState: { hp: 50, moveIndex: 2 } }],
+    ['attack', { upgrades: { leech: 1, bloodPrice: 1 }, character: { hp: 20 }, playerState: { stamina: 0 } }],
+    ['rest', { upgrades: { secondWind: 1 }, character: { hp: 20 } }],
+    ['rest', { relics: ['phoenixFeather', 'restlessHeart'], character: { hp: 4 } }],
+    ['rest', { relics: ['frozenHourglass'] }],
+    ['special', { specialChanges: ['grudge', 'bloodShield', 'martyr'], playerState: { stored: 21 }, enemy: 'golem' }],
+    [
+      'special',
+      { classId: 'mage', enemy: 'golem', specialChanges: ['residualMana', 'frozenBlast'], playerState: { charges: 5 } },
+    ],
+    ['rest', { classId: 'mage', enemy: 'golem', specialChanges: ['focus'] }],
+    ['special', { classId: 'mage', enemy: 'golem', specialChanges: ['bloodMagic'], enemyState: { moveIndex: 1 } }],
+    [
+      'special',
+      {
+        classId: 'rogue',
+        enemy: 'golem',
+        specialChanges: ['opportunist', 'poisonedBlade', 'exposedWeakness', 'shadowStep'],
+      },
+    ],
+    ['attack', { classId: 'rogue', specialChanges: ['exposedWeakness'], enemyState: { exposed: true } }],
   ])('%s ends with the same numbers as the rules (%#)', async (action, setup) => {
     const before = startFight(setup);
     const { run: after, events } = act(before, action);
@@ -45,6 +66,7 @@ describe('fight playback', () => {
       hp: after.phase.fight.enemy.hp,
       guard: after.phase.fight.enemy.guard,
       strength: after.phase.fight.enemy.strength,
+      exposed: after.phase.fight.enemy.exposed,
     });
     expect(last.phase.fight.player).toMatchObject({
       stamina: after.phase.fight.player.stamina,
@@ -52,6 +74,28 @@ describe('fight playback', () => {
       charges: after.phase.fight.player.charges,
       weaken: after.phase.fight.player.weaken,
     });
+  });
+
+  test('a cancelled or stronger attack is shown as soon as the player has acted', async () => {
+    const intentsOf = async (before: RunState) => {
+      const playback = useFightPlayback();
+      const finished = playback.play(before, act(before, 'special').events);
+      const intents = new Set<string>();
+      while (playback.playing.value) {
+        const { phase } = playback.run.value!;
+        if (phase.type === 'fight') {
+          const { kind, damage } = getIntent(playback.run.value!, phase.fight);
+          intents.add(`${kind} ${damage ?? ''}`.trim());
+        }
+        await vi.advanceTimersByTimeAsync(10);
+      }
+      await finished;
+      return [...intents];
+    };
+    const mage: FightSetup = { classId: 'mage', enemy: 'golem', playerState: { charges: 5 } };
+    expect(await intentsOf(startFight({ ...mage, specialChanges: ['frozenBlast'] }))).toEqual(['attack 11', 'frozen']);
+    const rogue: FightSetup = { classId: 'rogue', enemy: 'golem', specialChanges: ['opportunist'] };
+    expect(await intentsOf(startFight(rogue))).toEqual(['attack 11', 'attack 14']);
   });
 
   test('a busy turn takes at most 1 second', async () => {

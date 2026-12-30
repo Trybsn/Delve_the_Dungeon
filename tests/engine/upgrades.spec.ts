@@ -63,9 +63,9 @@ describe('combat upgrades', () => {
     expect(attackDamage({ upgrades: { firstStrike: 1 }, playerState: { attacksMade: 1 } })).toBe(8);
   });
 
-  test('Focused Strike adds 5 to an Attack or Special right after Rest', () => {
+  test('Focused Strike adds 7 to an Attack or Special right after Rest', () => {
     const rested = play(startFight({ upgrades: { focusedStrike: 1 }, playerState: { stored: 10 } }), 'rest').run;
-    expect(getActions(rested, fightOf(rested))).toMatchObject({ attack: { damage: 13 }, special: { damage: 15 } });
+    expect(getActions(rested, fightOf(rested))).toMatchObject({ attack: { damage: 15 }, special: { damage: 17 } });
     const later = play(rested, 'attack').run;
     expect(getActions(later, fightOf(later))).toMatchObject({ attack: { damage: 8 }, special: { damage: 10 } });
   });
@@ -169,11 +169,21 @@ describe('offers', () => {
     for (const offer of offers) expect(new Set(offer).size).toBe(3);
   });
 
-  test('follow the rarity chances, with the next lower rarity replacing missing ones', () => {
-    // No Rare upgrades exist yet, so their 8% goes to the next lower rarity: Uncommon.
+  test('follow the rarity chances', () => {
     const first = offers.map(([id]) => UPGRADES[id].rarity);
     expect(first.filter((rarity) => rarity === 'common').length / first.length).toBeCloseTo(0.65, 1);
+    expect(first.filter((rarity) => rarity === 'rare').length / first.length).toBeCloseTo(0.08, 1);
+    expect(first).toContain('rare');
+  });
+
+  test('use the next lower rarity when nothing is left of the rolled one', () => {
+    const without = createTestRun(3);
+    for (const [id, { rarity, limit }] of Object.entries(UPGRADES)) {
+      if (rarity === 'rare') without.upgrades[id as UpgradeId] = limit;
+    }
+    const first = Array.from({ length: 5000 }, () => UPGRADES[rollOffer(without)[0]].rarity);
     expect(first).not.toContain('rare');
+    expect(first.filter((rarity) => rarity === 'uncommon').length / first.length).toBeCloseTo(0.35, 1);
   });
 
   test('leave out upgrades that reached their limit', () => {
@@ -203,11 +213,21 @@ describe('descriptions', () => {
     ]);
   });
 
+  test('call the Special by its name', () => {
+    expect(describeUpgrade('mastery', 'rogue')[0].text).toBe('Backstab deals 25% more damage');
+    expect(describeUpgrade('headStart', 'mage')[0].text).toBe('Start each fight with 1 Arcane Blast charge');
+    expect(describeUpgrade('headStart', 'knight')[0].text).toBe('Start each fight with 10 damage stored for Retaliate');
+  });
+
   test('exist for every upgrade, and only Risky ones have a bad part', () => {
     for (const id of Object.keys(UPGRADES) as UpgradeId[]) {
-      const parts = describeUpgrade(id);
-      expect(parts.length).toBeGreaterThan(0);
-      expect(parts.some(({ tone }) => tone === 'bad')).toBe(UPGRADES[id].risky ?? false);
+      for (const classId of ['knight', 'mage', 'rogue'] as const) {
+        const parts = describeUpgrade(id, classId);
+        expect(parts.length).toBeGreaterThan(0);
+        expect(parts.some(({ tone }) => tone === 'bad')).toBe(UPGRADES[id].risky ?? false);
+        // The Special is called by its name.
+        for (const { text } of parts) expect(text).not.toMatch(/Special/);
+      }
     }
   });
 });

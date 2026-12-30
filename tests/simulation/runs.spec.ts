@@ -6,8 +6,10 @@ import { CLASSES } from '@/content/classes';
 import { FLOORS } from '@/content/floors';
 import { RULES } from '@/content/rules';
 import type { ActionId, Choice, ClassId, RunState } from '@/engine';
-import { applyChoice, createRun, getActions, getEventChoices, getReachableChambers } from '@/engine';
+import { applyChoice, createRun, getActions, getEventChoices, getReachableChambers, getStoredLimit } from '@/engine';
+import { gainReward, rollRewards } from '@/engine/rewards';
 import { nextInt, pickOne } from '@/engine/rng';
+import { gainUpgrade, rollOffer } from '@/engine/upgrades';
 
 const CLASS_IDS = Object.keys(CLASSES) as ClassId[];
 const BOSSES = FLOORS.map(({ boss }) => boss as string);
@@ -59,6 +61,8 @@ test('random choices never break the rules', () => {
         }
         case 'upgrade':
           return { type: 'upgrade', upgradeId: pickOne(rng, phase.options) };
+        case 'reward':
+          return { type: 'reward', rewardId: pickOne(rng, phase.options) };
         default:
           throw new Error('The run is over');
       }
@@ -66,6 +70,11 @@ test('random choices never break the rules', () => {
     const start = createRun(CLASS_IDS[seed % CLASS_IDS.length], seed);
     // Random choices rarely get far, so two thirds of the runs start on a later floor.
     start.floor = 1 + (Math.floor(seed / CLASS_IDS.length) % FLOORS.length);
+    // Every run starts with a few rewards and upgrades, so that all of them meet in many combinations.
+    for (let i = 0; i < 3; i++) {
+      gainReward(start, pickOne(rng, rollRewards(start)), []);
+      gainUpgrade(start, pickOne(rng, rollOffer(start)), []);
+    }
     playToEnd(start, pick);
   }
 });
@@ -80,7 +89,8 @@ test('the same seed and choices give the same run, also when it is saved and loa
   }
 });
 
-function expectValid({ character, phase }: RunState): void {
+function expectValid(run: RunState): void {
+  const { character, phase, relics } = run;
   const numbers = [character.hp, character.maxHp, character.attack, character.block, character.xp];
   const valid =
     numbers.every(Number.isInteger) &&
@@ -88,12 +98,14 @@ function expectValid({ character, phase }: RunState): void {
     character.hp <= character.maxHp &&
     character.maxHp >= 10 &&
     character.attack >= 1 &&
-    character.block <= RULES.maxBlock &&
+    character.block >= 0 &&
+    character.block <= (relics.includes('aegis') ? 100 : RULES.maxBlock) &&
+    character.maxStamina >= RULES.minMaxStamina &&
     (phase.type !== 'fight' ||
       (phase.fight.enemy.hp > 0 &&
         phase.fight.player.stamina >= 0 &&
         phase.fight.player.stamina <= character.maxStamina &&
-        phase.fight.player.stored <= RULES.retaliateLimit &&
+        phase.fight.player.stored <= getStoredLimit(run) &&
         phase.fight.player.charges <= RULES.maxCharges));
   if (!valid) throw new Error(`Invalid state: ${JSON.stringify({ character, phase })}`);
 }

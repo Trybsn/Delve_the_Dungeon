@@ -8,11 +8,11 @@
         :name="`${fight.elite ? 'Elite ' : ''}${ENEMIES[fight.enemyId].name}`"
         :hp="fight.enemy.hp"
         :max-hp="fight.enemy.maxHp"
-        :statuses="getEnemyStatuses(fight, guardReversed)"
+        :statuses="getEnemyStatuses(fight, passives)"
         :effects="effects.enemy"
       >
         <template #above>
-          <InfoTip :text="describeMove(intent.move, intent.damage, guardReversed)" align="end">
+          <InfoTip :text="describeMove(intent.move, intent.damage, passives.guardReversed > 0)" align="end">
             <span class="tile intent" :class="intent.kind">
               <PixelIcon :name="intent.kind === 'guard' ? 'defend' : intent.kind" />
               <span v-if="intent.damage !== undefined" class="display amount">{{ intent.damage }}</span>
@@ -43,7 +43,7 @@
 
     <div class="actions">
       <button
-        v-for="{ info, name, lines } in buttons"
+        v-for="{ info, name, lines, cost } in buttons"
         :key="info.action"
         class="tile action"
         :class="info.action"
@@ -56,7 +56,7 @@
           ><PixelIcon :name="info.action" /><span class="display">{{ name }}</span></span
         >
         <span v-for="line in lines" :key="line">{{ line }}</span>
-        <span v-if="info.available && info.staminaCost > 0" class="cost">−{{ info.staminaCost }} stamina</span>
+        <span v-if="cost" class="cost">{{ cost }}</span>
       </button>
     </div>
   </section>
@@ -75,7 +75,7 @@ import { CLASSES, SPECIALS } from '@/content/classes';
 import { ENEMIES } from '@/content/enemies';
 import { RULES } from '@/content/rules';
 import type { ActionId, ActionInfo, Choice, FightState, RunState, Side, SpecialId } from '@/engine';
-import { describeMove, getActions, getIntent, getPassives } from '@/engine';
+import { describeMove, getActions, getIntent, getPassives, getStoredLimit } from '@/engine';
 import { CHARACTER_SPRITES } from '@/sprites/characters';
 
 const { run, fight } = defineProps<{
@@ -87,37 +87,43 @@ const { run, fight } = defineProps<{
 }>();
 const emit = defineEmits<{ choose: [choice: Choice] }>();
 
-const intent = computed(() => getIntent(fight));
-const guardReversed = computed(() => getPassives(run).guardReversed > 0);
+const intent = computed(() => getIntent(run, fight));
+const passives = computed(() => getPassives(run));
 const rows = computed(() => CHARACTER_SPRITES[fight.enemyId].length);
 const columns = computed(() => CHARACTER_SPRITES[fight.enemyId][0].length);
 const wide = computed(() => columns.value > rows.value);
 
+/** Each button has space for two lines below its name, so a line holds up to two things. */
 const buttons = computed(() => {
   const { attack, defend, rest, special } = getActions(run, fight);
-  const specialId = CLASSES[run.character.classId].special;
+  const { special: specialId } = CLASSES[run.character.classId];
   return [
-    { info: attack, name: 'Attack', lines: [attack.reason ?? `Deals ${attack.damage} damage`] },
-    { info: defend, name: 'Defend', lines: defendLines(defend) },
-    { info: rest, name: 'Rest', lines: restLines(rest) },
-    {
-      info: special,
-      name: SPECIALS[specialId].name,
-      lines: [special.reason ?? `Deals ${special.damage} damage`, ...specialState(specialId)],
-    },
+    { info: attack, name: 'Attack', lines: [attack.reason ?? `Deals ${attack.damage} damage`], cost: costOf(attack) },
+    { info: defend, name: 'Defend', lines: defendLines(defend), cost: costOf(defend) },
+    { info: rest, name: 'Rest', lines: restLines(rest), cost: '' },
+    { info: special, name: SPECIALS[specialId].name, ...specialTexts(specialId, special) },
   ];
 });
 
-/** What the class has collected for its Special. */
-function specialState(id: SpecialId): string[] {
+const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(', ');
+
+function costOf({ available, staminaCost, hpCost }: ActionInfo): string {
+  return available ? join(staminaCost > 0 && `−${staminaCost} stamina`, hpCost > 0 && `−${hpCost} HP`) : '';
+}
+
+/** What the Special does, and what the class has collected for it. */
+function specialTexts(id: SpecialId, info: ActionInfo): { lines: string[]; cost: string } {
   const { stored, charges } = fight.player;
+  const { reason, damage, blocked, staminaGain, hpCost } = info;
+  const extra = join(blocked !== undefined && `blocks ${blocked}`, info.available && hpCost > 0 && `−${hpCost} HP`);
+  const deals = reason ?? (extra ? `Deals ${damage}, ${extra}` : `Deals ${damage} damage`);
   switch (id) {
     case 'retaliate':
-      return [`Stored: ${stored}/${RULES.retaliateLimit}`];
+      return { lines: [deals, `Stored: ${stored}/${getStoredLimit(run)}`], cost: '' };
     case 'arcaneBlast':
-      return [`Charges: ${charges}/${RULES.maxCharges}`];
+      return { lines: [deals, `Charges: ${charges}/${RULES.maxCharges}`], cost: '' };
     case 'backstab':
-      return [];
+      return { lines: [deals], cost: staminaGain && !reason ? `+${staminaGain} stamina` : costOf(info) };
   }
 }
 
@@ -126,9 +132,13 @@ function defendLines({ reason, blocked }: ActionInfo): string[] {
   return [blocked === undefined ? 'No attack to block' : `Blocks ${blocked} damage`];
 }
 
-function restLines({ staminaGain, blocked }: ActionInfo): string[] {
-  const gain = staminaGain ? `+${staminaGain} stamina` : 'Stamina is full';
-  return blocked === undefined ? [gain] : [gain, `Blocks ${blocked} damage`];
+function restLines({ staminaGain, blocked, hpCost }: ActionInfo): string[] {
+  const gain = staminaGain ? `+${staminaGain} stamina` : hpCost > 0 ? 'Stamina full' : 'Stamina is full';
+  const charges = Math.min(passives.value.chargesFromRest, RULES.maxCharges - fight.player.charges);
+  const charge = charges > 0 && `+${charges} ${charges === 1 ? 'charge' : 'charges'}`;
+  const second =
+    blocked === undefined ? join(charge) : charge ? `${charge}, block ${blocked}` : `Blocks ${blocked} damage`;
+  return [join(gain, hpCost > 0 && `−${hpCost} HP`), ...(second ? [second] : [])];
 }
 
 function act(action: ActionId): void {
@@ -250,6 +260,11 @@ function act(action: ActionId): void {
   box-shadow: inset 0 0.25rem 0 var(--attack);
 }
 
+.intent.frozen {
+  background: #2b5590;
+  box-shadow: inset 0 0.25rem 0 #8fd8f0;
+}
+
 .amount {
   font-size: 2rem;
   line-height: 1;
@@ -257,17 +272,20 @@ function act(action: ActionId): void {
 
 .stamina {
   display: flex;
+  white-space: nowrap;
   gap: 0.625rem;
   align-items: center;
 }
 
+/* They become narrower when upgrades and relics add many. */
 .pips {
   display: flex;
+  flex: 1;
   gap: 0.25rem;
 }
 
 .pips i {
-  width: 0.75rem;
+  flex: 0 1 0.75rem;
   height: 0.75rem;
   background: #151125;
   border: 0.125rem solid var(--stone-light);
@@ -350,6 +368,13 @@ function act(action: ActionId): void {
 
 .cost {
   color: var(--bone-dim);
+}
+
+/* The longest line, such as "Deals 120, blocks 16", fits in half of the narrowest phone. */
+@media (max-width: 400px) {
+  .action {
+    padding-inline: 0.375rem 0.25rem;
+  }
 }
 
 /* Very small phones: everything stays visible without scrolling. */

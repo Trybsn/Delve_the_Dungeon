@@ -2,7 +2,7 @@
 
 A short roguelike with turn-based combat, played in portrait on a phone or in a browser. The player picks a class, chooses a path through three floors, and fights a boss at the end of each one. A full run should take about 20–30 minutes.
 
-The rules here are agreed. The numbers in sections 2 to 6 and 8 were tuned with automatic runs on December 29 and 30, 2026 (see [balance-report.md](balance-report.md)). Those of Rare upgrades and boss rewards are still untested starting values. Items marked **(call)** are details filled in while writing this document, and can be changed freely.
+The rules here are agreed. All numbers were tuned with automatic runs on December 29 and 30, 2026 (see [balance-report.md](balance-report.md)), and still have to be playtested. Items marked **(call)** are details filled in while writing this document, and can be changed freely.
 
 ## 1. A run
 
@@ -13,7 +13,7 @@ The rules here are agreed. The numbers in sections 2 to 6 and 8 were tuned with 
 
 If HP reaches 0, the run is over. There are no permanent unlocks between runs.
 
-The game is meant to be really hard. Without boss rewards and Rare upgrades, a careful player should win about 10% of the runs. Once those exist, it should be slightly more. Floor 1 should be cleared in about half of the runs, on average over instinctive, rash, normal and careful players. With smart play and good decisions, it should be about 80%. Game knowledge and planning ahead must always pay off over playing rashly, for every class.
+The game is hard, but fair to a player who thinks. Smart play should clear floor 1 in about 80% of the runs, with every class. A really good player should win more runs than they lose, which takes a good path, good choices of upgrades and rewards, and a little luck. Game knowledge and planning ahead must always pay off over playing rashly, for every class.
 
 ## 2. Combat
 
@@ -64,6 +64,7 @@ The enemy acts second, so its guard protects it during the player's **next** act
 | Burn | Deals damage each turn, after the player's action and before the enemy's |
 | Weaken | The player's Attacks and Specials deal 25% less damage for a number of their actions |
 | Strength | Adds a fixed amount to every enemy attack until the fight ends. It stacks |
+| Exposed | The player's next Attack in the fight deals 150% more damage. Only from the Rogue's Exposed Weakness |
 
 Poison and Burn cannot be blocked. A duration of 3 turns means the damage happens 3 times. Applying Poison, Burn or Weaken again resets its duration and does not stack **(call)**. Weaken counts every player action, including Rest and Defend **(call)**.
 
@@ -73,15 +74,17 @@ Poison and Burn cannot be blocked. A duration of 3 turns means the damage happen
 - Damage taken by the player: Strength and percentage increases are applied first, then block. The result is rounded up, and the blocked amount is the rest. Fixed reductions such as Iron Skin come last.
 - The damage shown in an intent is also rounded up. The blocked amount is the shown damage minus the damage taken.
 - Percentage bonuses to enemy damage, such as Elite and the Slime King's, are added together.
-- Healing from Drain Bite is rounded down. Healing by a percentage of max HP and Elite HP are rounded to the nearest whole number.
+- Healing from Drain Bite and other healing from damage is rounded down, and only counts HP that is really lost.
+- Healing by a percentage of max HP, percentage changes of max HP and block, and Elite HP are rounded to the nearest whole number.
+- "Double damage" is a bonus of 100% and is added to the others. Executioner's Axe and Exposed together make an Attack 3.5 times as strong.
 
 ## 3. Classes
 
 | Class | HP | Attack | Block | Special |
 |---|---|---|---|---|
 | Knight | 48 | 8 | 65% | Retaliate |
-| Mage | 25 | 12 | 40% | Arcane Blast |
-| Rogue | 40 | 6 | 50% | Backstab |
+| Mage | 28 | 12 | 40% | Arcane Blast |
+| Rogue | 44 | 6 | 50% | Backstab |
 
 The Knight always has the highest block, because blocking is its play style. The Mage is a glass cannon: it kills every normal enemy on floor 1 with 2 Attacks, but has the least HP and block.
 
@@ -138,25 +141,25 @@ Drain Bite heals the Bat for half of the damage the player actually takes.
 
 | Enemy | HP | Pattern |
 |---|---|---|
-| Skeleton | 36 | Axe Swing 8 → Guard 60% → Skull Splitter 14 |
-| Spider | 28 | Venom Bite 5 (Poison: 2 damage, 3 turns) → Pounce 8 → Leg Stab 5 |
-| Cultist | 34 | Ritual (+3 Strength) → Dark Bolt 6 → Dark Bolt 6 |
+| Skeleton | 40 | Axe Swing 9 → Guard 60% → Skull Splitter 16 |
+| Spider | 34 | Venom Bite 5 (Poison: 2 damage, 3 turns) → Pounce 9 → Leg Stab 6 |
+| Cultist | 40 | Ritual (+3 Strength) → Dark Bolt 7 → Dark Bolt 7 |
 
 ### Floor 3
 
 | Enemy | HP | Pattern |
 |---|---|---|
-| Golem | 70 | Stone Fist 10 → Charge up → Smash 27 → Guard 75% |
-| Wraith | 55 | Drain 2 stamina → Soul Rend 13 → Soul Rend 13 |
-| Dark Knight | 62 | Guard 65% → Sword Cut 13 → Battle Cry (+3 Strength) → Execute 19 |
+| Golem | 72 | Stone Fist 11 → Charge up → Smash 29 → Guard 75% |
+| Wraith | 60 | Drain 2 stamina → Soul Rend 14 → Soul Rend 14 |
+| Dark Knight | 68 | Guard 65% → Sword Cut 14 → Battle Cry (+3 Strength) → Execute 20 |
 
 ### Bosses
 
 | Floor | Boss | HP | Pattern |
 |---|---|---|---|
-| 1 | Slime King | 62 | Crown Bash 7 → Guard 50% → Royal Crush 12 |
-| 2 | Necromancer | 96 | Curse (Weaken, 2 turns) → Bone Spear 13 → Heal 6 → Bone Spear 13 → Dark Pact (+3 Strength) |
-| 3 | Dragon | 142 | Claw 10 → Ember Breath 5 (Burn: 3 damage, 3 turns) → Inhale → Fire Breath 26 → Guard 60% |
+| 1 | Slime King | 56 | Crown Bash 7 → Guard 50% → Royal Crush 12 |
+| 2 | Necromancer | 94 | Curse (Weaken, 2 turns) → Bone Spear 16 → Heal 6 → Bone Spear 16 → Dark Pact (+3 Strength) |
+| 3 | Dragon | 138 | Claw 11 → Ember Breath 5 (Burn: 3 damage, 3 turns) → Inhale → Fire Breath 29 → Guard 60% |
 
 The Slime King deals 50% more damage while below half HP. Dark Pact makes a long fight against the Necromancer more and more dangerous, so waiting behind a high block doesn't work. The Dragon's Burn does the same, because it can't be blocked.
 
@@ -195,7 +198,7 @@ Upgrades that have reached their limit are no longer offered. If a rarity has no
 | Balanced Training | +5 max HP, +1 attack value, +2 percentage points of block | None |
 | Field Medic | Heal 5 HP after winning a fight | None |
 | First Strike | The first Attack of each fight deals 6 more damage | None |
-| Focused Strike | An Attack or Special used right after Rest deals 5 more damage | None |
+| Focused Strike | An Attack or Special used right after Rest deals 7 more damage | None |
 
 **Uncommon**
 
@@ -216,12 +219,12 @@ Upgrades that have reached their limit are no longer offered. If a rarity has no
 
 | Upgrade | Effect | Limit |
 |---|---|---|
-| Endurance | +1 max stamina | 2 |
+| Endurance | +1 max stamina, +6 max HP | 2 |
 | Leech | Attack heals 2 HP when it deals damage | 2 |
 | Last Stand | Attack and Special deal 50% more damage while you are below 40% HP | 1 |
 | Second Wind | The first time HP falls below 30% in a fight, heal 10 HP | 1 |
-| Head Start | Start each fight with your Special partly ready: the Knight has 10 stored damage, the Mage has 2 charges, and the Rogue's first Backstab ignores the intent requirement | 1 |
-| Blood Price (**Risky**) | You can Attack or Defend without enough stamina, paying 4 HP for each missing point | 1 |
+| Head Start | Start each fight with your Special partly ready: the Knight has 10 stored damage, the Mage has 1 charge, and the Rogue's first Backstab ignores the intent requirement | 1 |
+| Blood Price (**Risky**) | You can Attack or Defend without enough stamina, paying 2 HP for each missing point | 1 |
 | Blood Pact (**Risky**) | +2 max stamina, −25% max HP | 1 |
 
 ### How stat changes work (call)
@@ -236,9 +239,17 @@ Upgrades that have reached their limit are no longer offered. If a rarity has no
 - Healing never goes above max HP. HP paid as a cost in combat can't reduce HP to 0; the action is unavailable instead.
 - Upgrades given at random, without a choice, are never Risky ones.
 
+### Details of the Rare upgrades (call)
+
+- Second Wind works when HP falls from 30% or more to below it, also through an HP cost. It doesn't work when Phoenix Feather just saved the player.
+- Adrenaline ignores HP that is paid as a cost.
+- Head Start's first Backstab deals its full damage, also with Opportunist, and then doesn't make the enemy stronger.
+- Blood Price also covers the second stamina point of Executioner's Axe and Aegis. It doesn't cover Backstab.
+- The damage shown on a button is calculated before HP is paid.
+
 ## 7. Boss rewards
 
-**The numbers in this section must be tuned again when it is built (session 5).** They were written for the old game, in which every class won most of its runs. A test with simple stand-ins for them (+25 max HP, +4 attack value, +10 percentage points of block or +1 max stamina) raised the win rate of careful play from about 10% to 57–65%, and stand-ins of a third of that size still to 26–30%. Either the rewards become much smaller, or floors 2 and 3 become harder to match them.
+The rewards are meant to feel strong, so floors 2 and 3 are made for a player who has them. How good a reward is depends on the class: Berserker Mask is one of the best relics for the Mage and the Rogue, and the worst for the Knight.
 
 After the first and second bosses, the player is healed to full and then chooses 1 of 2 rewards: a change to their Special, or a relic. Both are picked at random from those the player doesn't have. If the player already has every change for their class, two relics are offered instead, at most one of them Risky **(call)**.
 
@@ -250,16 +261,22 @@ After the first and second bosses, the player is healed to full and then chooses
 | Knight | Grudge | The store holds up to 60, and Retaliate keeps half of the stored damage |
 | Knight | Bulwark | Using Retaliate also blocks the enemy's action that turn, as if you had used Defend, but the blocked damage isn't stored |
 | Knight | Martyr (**Risky**) | All damage you take from attacks is also stored, but Defend blocks 15 percentage points less |
-| Mage | Residual Mana | Arcane Blast leaves 1 charge behind |
-| Mage | Frozen Blast | Arcane Blast with 5 charges also cancels the enemy's action that turn |
-| Mage | Focus | Rest also adds 1 charge |
+| Mage | Residual Mana | Arcane Blast leaves 2 charges behind |
+| Mage | Frozen Blast | Arcane Blast also cancels the enemy's action that turn |
+| Mage | Focus | Rest also adds 2 charges |
 | Mage | Blood Magic (**Risky**) | Arcane Blast can be used with fewer than 3 charges. Each missing charge costs 5 HP and counts as a charge |
 | Rogue | Shadow Step | Backstab restores 1 stamina instead of costing 1 |
-| Rogue | Poisoned Blade | Backstab also applies Poison (4 damage, 3 turns) |
-| Rogue | Exposed Weakness | After a Backstab, your next Attack in that fight deals double damage |
+| Rogue | Poisoned Blade | Backstab also applies Poison (6 damage, 3 turns) |
+| Rogue | Exposed Weakness | After a Backstab, your next Attack in that fight deals 150% more damage |
 | Rogue | Opportunist (**Risky**) | Backstab can also be used against attack intents, but then deals 1.5× attack and the enemy's attack deals 25% more damage that turn |
 
 With Grudge, Retaliate still deals the full stored amount. A cancelled enemy action is skipped, and the enemy continues with the next move in its pattern.
+
+More details **(call)**:
+
+- Grudge keeps half of the stored damage, rounded down.
+- Blood Magic works from 0 charges, for 15 HP.
+- With Opportunist, a Backstab against an attack doesn't get the +4 damage.
 
 ### Relics
 
@@ -268,9 +285,9 @@ A relic can be owned only once. Risky relics are stronger than the others but al
 | Relic | Effect |
 |---|---|
 | Giant's Belt | +25 max HP |
-| War Banner | +6 attack value |
+| War Banner | +5 attack value |
 | Iron Skin | Take 2 less damage from every hit, after blocking |
-| Endless Flask | Rest restores all stamina |
+| Endless Flask | +1 max stamina, and Rest restores all stamina |
 | Phoenix Feather | Once per run, return with 30% HP instead of dying |
 | Runed Focus | Special deals 40% more damage |
 | Frozen Hourglass | The enemy's first action in each fight is cancelled |
@@ -279,15 +296,24 @@ A relic can be owned only once. Risky relics are stronger than the others but al
 |---|---|---|
 | Vampire Fang | Attack and Special heal for 35% of the damage they deal | Max HP is halved |
 | Executioner's Axe | Attack deals double damage | Attack costs 2 stamina |
-| Berserker Mask | +10 attack value | Block is halved |
+| Berserker Mask | +9 attack value | Block is halved |
 | Glass Crown | Special deals double damage | Enemy attacks deal 25% more damage to you |
-| Restless Heart | +2 max stamina | Each Rest costs 2 HP |
-| Lead Boots | +15 percentage points of block | −1 max stamina |
+| Restless Heart | +3 max stamina | Each Rest costs 2 HP |
+| Lead Boots | +20 percentage points of block, +10 max HP | −1 max stamina |
 | Demon Contract | +8 attack value and +15 max HP | Level-ups no longer heal you |
 | Monkey's Paw | Immediately gain 3 random upgrades | −30% max HP |
 | Aegis (Knight only) | Block is set to 100%, ignoring the 75% limit | Defend costs 2 stamina |
 
 If the player can't pay the HP for Restless Heart, Rest still works and leaves them at 1 HP, so they can always act.
+
+More details **(call)**:
+
+- Iron Skin's reduction isn't blocked damage, so Retaliate doesn't store it. It doesn't help against Poison and Burn.
+- Phoenix Feather also works in events and against Poison and Burn. While it is unused, a gamble doesn't warn that it can end the run.
+- With Frozen Hourglass, the first intent is shown as "Frozen". This isn't an attack, so it is an opening for Backstab.
+- Monkey's Paw takes the max HP first and then gives the upgrades.
+- Aegis stays at 100% when another upgrade changes block.
+- A relic that would push a stat below its minimum isn't offered.
 
 ## 8. Events
 
@@ -310,26 +336,27 @@ If the player can't pay the HP for Restless Heart, Rest still works and leaves t
 | Cursed Idol | **Take it:** +3 attack, −12 max HP<br>**Smash it:** 50% gain 20 XP, 50% lose 6 HP |
 | Training Dummy | **Practise strikes:** +1 attack<br>**Practise guarding:** +4 percentage points of block<br>**Study it:** gain 10 XP. Less than 10 would almost never bring the next level a fight closer |
 
-If the player already has every change for their Special, the Old Master only offers Spar.
+If the player already has every change for their Special, the Old Master only offers Spar. The change it teaches can also be a Risky one **(call)**.
 
 ## 9. Saving and results
 
 - The run is saved after every chamber and every reward choice, and can be continued after closing the app.
 - Closing the app during a fight restarts that fight from the beginning **(call)**.
 - There is one saved run at a time. Starting a new run replaces it, after a confirmation **(call)**.
-- The game keeps the player's best results: wins and furthest chamber reached for each class.
+- The game keeps the player's best results: wins and furthest chamber reached for each class. They are updated when a chamber is entered, so an abandoned run counts too **(call)**.
 - Everything is stored on the device, and the game works offline.
 
 ## 10. Screens
 
 1. **Main menu:** continue, new run, best results
 2. **Class selection:** the three classes with stats and Special
-3. **Map:** current floor, available paths, HP, level and XP
+3. **Map:** current floor, available paths, HP, level and XP. It can also be looked at during a fight, an event or an upgrade choice
 4. **Combat**
 5. **Event**
-6. **Level-up:** three upgrades with their rarity
-7. **Boss reward:** two rewards
+6. **Level-up:** three upgrades with their rarity, and the current upgrades
+7. **Boss reward:** two rewards, and the current upgrades
 8. **End of run:** victory or defeat, with a short summary
+9. **Best results:** wins and furthest chamber for each class
 
 Combat layout sketch:
 

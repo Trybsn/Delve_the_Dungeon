@@ -27,7 +27,8 @@ export interface FightPlayback {
   skip: () => void;
 }
 
-const durationOf = ({ type }: GameEvent) => (type === 'damage' || type === 'healed' ? HIT_MS : OTHER_MS);
+const HITS: GameEvent['type'][] = ['damage', 'healed', 'revived'];
+const durationOf = ({ type }: GameEvent) => (HITS.includes(type) ? HIT_MS : OTHER_MS);
 
 /**
  * Shows the events of a turn one after another. The rules have already finished the turn, so this only
@@ -115,6 +116,7 @@ export function useFightPlayback(): FightPlayback {
       showFloat(event.target, `−${event.amount}`, 'damage');
     }
     if (event.type === 'healed') showFloat(event.target, `+${event.amount}`, 'heal');
+    if (event.type === 'revived') showFloat('player', `+${event.hp}`, 'heal');
   }
 
   return {
@@ -132,7 +134,22 @@ function applyToCopy(run: RunState, event: GameEvent): void {
   const { character } = run;
   switch (event.type) {
     case 'playerActed':
-      if (event.action === 'special') Object.assign(fight.player, { stored: 0, charges: 0 });
+      if (event.action === 'attack') fight.enemy.exposed = false;
+      break;
+    case 'specialSpent':
+      Object.assign(fight.player, { stored: event.stored, charges: event.charges });
+      break;
+    case 'enemyFrozen':
+      fight.enemy.frozen = true;
+      break;
+    case 'enemyExposed':
+      fight.enemy.exposed = true;
+      break;
+    case 'enemyProvoked':
+      fight.enemy.provoked = true;
+      break;
+    case 'revived':
+      character.hp = event.hp;
       break;
     case 'damage':
       if (event.target === 'enemy') fight.enemy.hp = Math.max(fight.enemy.hp - event.amount, 0);

@@ -70,7 +70,11 @@ function hasPathWithoutElites(map: FloorMap): boolean {
 
 /** Chambers the player can enter now. */
 export function getReachableChambers(run: RunState): Chamber[] {
-  if (run.phase.type !== 'map') return [];
+  return run.phase.type === 'map' ? getNextChambers(run) : [];
+}
+
+/** Chambers that can be entered after the current one, also while it isn't finished yet. */
+export function getNextChambers(run: RunState): Chamber[] {
   const currentId = run.visited.at(-1);
   if (currentId === undefined) return run.map[0];
   const chambers = run.map.flat();

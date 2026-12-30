@@ -10,14 +10,16 @@ import type { ClassId, RunState } from '@/engine';
 import { nextFloat } from '@/engine/rng';
 
 /**
- * The balance targets, in % of runs. The game should be really hard: a careful player wins about 10% of
- * the runs. This is for a game without boss rewards and Rare upgrades. Raise it slightly once they exist.
+ * The balance targets, in % of runs. A really good player wins more often than they lose, at best about 65%.
+ * With this few runs, a result can be off by up to 9.
  */
-const CAREFUL_WINS = { min: 6, max: 17 };
-/** Floor 1 is cleared in about half of the runs, on average over the four kinds of players. */
-const FLOOR_1_CLEARED = { min: 40, max: 60 };
+const CAREFUL_WINS = { min: 50, max: 75 };
+/** Smart play clears floor 1 in about 80% of the runs. */
+const SMART_CLEARS_FLOOR_1 = { min: 72, max: 92 };
 /** Even someone who doesn't plan must have a chance on floor 1, with every class. */
-const INSTINCT_CLEARS_FLOOR_1 = 25;
+const INSTINCT_CLEARS_FLOOR_1 = 35;
+/** With random upgrades, rewards and event choices, even careful fighting wins less than half as often. */
+const RANDOM_CHOICES_FACTOR = 0.5;
 const RUNS = 240;
 
 const isWon = ({ run }: RunReport) => run.phase.type === 'victory';
@@ -36,7 +38,7 @@ export function checkBalance(classId: ClassId): void {
       return playCarefully(classId, seed, { random: () => nextFloat(rng), ...options });
     });
 
-  test(`the ${name} is hard for every kind of player, and planning ahead pays off`, () => {
+  test(`the ${name} rewards planning ahead and good choices`, () => {
     const floorStarts: RunState[] = [];
     const onMap = (run: RunState) => run.visited.length === 0 && floorStarts.push(run);
     const careful = play({ onMap });
@@ -46,16 +48,17 @@ export function checkBalance(classId: ClassId): void {
     ) as Record<PlayerKind, number[]>;
     const wins = percentOf(careful, isWon);
     const fighterWins = percentOf(play({ path: 'fights' }), isWon);
-    const floor1 = average(kinds.map((player) => cleared[player][0]));
+    const randomWins = percentOf(play({ explore: 1 }), isWon);
 
     console.info(
       [
-        `${name}: floor 1 cleared in ${floor1.toFixed(0)}% of runs on average`,
+        `${name}:`,
         ...kinds.map((kind) => {
           const [first, second, all] = cleared[kind].map((value) => `${value.toFixed(0)}%`);
           return `  ${kind.padEnd(8)} clears floor 1: ${first}, floor 2: ${second}, wins: ${all}`;
         }),
-        `  careful, but taking every fight: wins ${fighterWins.toFixed(1)}%`,
+        `  careful, but taking every fight: wins ${fighterWins.toFixed(0)}%`,
+        `  careful, but with random choices: wins ${randomWins.toFixed(0)}%`,
         ...FLOORS.map(({ boss }, i) => {
           const fights = careful.flatMap((report) => report.fights).filter(({ floor }) => floor === i + 1);
           const turns = (isBoss: boolean) =>
@@ -71,12 +74,13 @@ export function checkBalance(classId: ClassId): void {
     );
     expect(wins).toBeGreaterThanOrEqual(CAREFUL_WINS.min);
     expect(wins).toBeLessThanOrEqual(CAREFUL_WINS.max);
-    expect(floor1).toBeGreaterThanOrEqual(FLOOR_1_CLEARED.min);
-    expect(floor1).toBeLessThanOrEqual(FLOOR_1_CLEARED.max);
+    expect(cleared.smart[0]).toBeGreaterThanOrEqual(SMART_CLEARS_FLOOR_1.min);
+    expect(cleared.smart[0]).toBeLessThanOrEqual(SMART_CLEARS_FLOOR_1.max);
     expect(cleared.instinct[0]).toBeGreaterThanOrEqual(INSTINCT_CLEARS_FLOOR_1);
     expect(cleared.normal[0]).toBeGreaterThan(cleared.rash[0]);
-    expect(cleared.careful[0]).toBeGreaterThan(cleared.instinct[0]);
-    expect(cleared.careful[0]).toBeGreaterThan(cleared.normal[0]);
+    expect(cleared.smart[0]).toBeGreaterThan(cleared.instinct[0]);
+    expect(cleared.smart[0]).toBeGreaterThan(cleared.normal[0]);
     expect(fighterWins).toBeLessThan(wins);
+    expect(randomWins).toBeLessThan(wins * RANDOM_CHOICES_FACTOR);
   }, 120_000);
 }

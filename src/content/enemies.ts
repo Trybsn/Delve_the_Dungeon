@@ -31,7 +31,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   },
   slimeKing: {
     name: 'Slime King',
-    hp: 62,
+    hp: 56,
     enragedPercent: 50,
     pattern: [
       { name: 'Crown Bash', type: 'attack', damage: 7 },
@@ -43,40 +43,40 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   // Floor 2
   skeleton: {
     name: 'Skeleton',
-    hp: 36,
+    hp: 40,
     pattern: [
-      { name: 'Axe Swing', type: 'attack', damage: 8 },
+      { name: 'Axe Swing', type: 'attack', damage: 9 },
       { name: 'Guard', type: 'guard', percent: 60 },
-      { name: 'Skull Splitter', type: 'attack', damage: 14 },
+      { name: 'Skull Splitter', type: 'attack', damage: 16 },
     ],
   },
   spider: {
     name: 'Spider',
-    hp: 28,
+    hp: 34,
     // It only attacks, so the Rogue can't use Backstab.
     pattern: [
       { name: 'Venom Bite', type: 'attack', damage: 5, poison: { damage: 2, turns: 3 } },
-      { name: 'Pounce', type: 'attack', damage: 8 },
-      { name: 'Leg Stab', type: 'attack', damage: 5 },
+      { name: 'Pounce', type: 'attack', damage: 9 },
+      { name: 'Leg Stab', type: 'attack', damage: 6 },
     ],
   },
   cultist: {
     name: 'Cultist',
-    hp: 34,
+    hp: 40,
     pattern: [
       { name: 'Ritual', type: 'strength', amount: 3 },
-      { name: 'Dark Bolt', type: 'attack', damage: 6 },
-      { name: 'Dark Bolt', type: 'attack', damage: 6 },
+      { name: 'Dark Bolt', type: 'attack', damage: 7 },
+      { name: 'Dark Bolt', type: 'attack', damage: 7 },
     ],
   },
   necromancer: {
     name: 'Necromancer',
-    hp: 96,
+    hp: 94,
     pattern: [
       { name: 'Curse', type: 'weaken', turns: 2 },
-      { name: 'Bone Spear', type: 'attack', damage: 13 },
+      { name: 'Bone Spear', type: 'attack', damage: 16 },
       { name: 'Heal', type: 'heal', amount: 6 },
-      { name: 'Bone Spear', type: 'attack', damage: 13 },
+      { name: 'Bone Spear', type: 'attack', damage: 16 },
       { name: 'Dark Pact', type: 'strength', amount: 3 },
     ],
   },
@@ -84,41 +84,41 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   // Floor 3
   golem: {
     name: 'Golem',
-    hp: 70,
+    hp: 72,
     pattern: [
-      { name: 'Stone Fist', type: 'attack', damage: 10 },
+      { name: 'Stone Fist', type: 'attack', damage: 11 },
       { name: 'Charge Up', type: 'charge' },
-      { name: 'Smash', type: 'attack', damage: 27 },
+      { name: 'Smash', type: 'attack', damage: 29 },
       { name: 'Guard', type: 'guard', percent: 75 },
     ],
   },
   wraith: {
     name: 'Wraith',
-    hp: 55,
+    hp: 60,
     pattern: [
       { name: 'Drain', type: 'drainStamina', amount: 2 },
-      { name: 'Soul Rend', type: 'attack', damage: 13 },
-      { name: 'Soul Rend', type: 'attack', damage: 13 },
+      { name: 'Soul Rend', type: 'attack', damage: 14 },
+      { name: 'Soul Rend', type: 'attack', damage: 14 },
     ],
   },
   darkKnight: {
     name: 'Dark Knight',
-    hp: 62,
+    hp: 68,
     pattern: [
       { name: 'Guard', type: 'guard', percent: 65 },
-      { name: 'Sword Cut', type: 'attack', damage: 13 },
+      { name: 'Sword Cut', type: 'attack', damage: 14 },
       { name: 'Battle Cry', type: 'strength', amount: 3 },
-      { name: 'Execute', type: 'attack', damage: 19 },
+      { name: 'Execute', type: 'attack', damage: 20 },
     ],
   },
   dragon: {
     name: 'Dragon',
-    hp: 142,
+    hp: 138,
     pattern: [
-      { name: 'Claw', type: 'attack', damage: 10 },
+      { name: 'Claw', type: 'attack', damage: 11 },
       { name: 'Ember Breath', type: 'attack', damage: 5, burn: { damage: 3, turns: 3 } },
       { name: 'Inhale', type: 'charge' },
-      { name: 'Fire Breath', type: 'attack', damage: 26 },
+      { name: 'Fire Breath', type: 'attack', damage: 29 },
       { name: 'Guard', type: 'guard', percent: 60 },
     ],
   },

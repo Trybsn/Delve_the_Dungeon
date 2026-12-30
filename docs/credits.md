@@ -9,6 +9,7 @@ Third-party material that is part of the app. The same list is shown on the Cred
 | Ionic Framework | Interface | Ionic | MIT | npm package `@ionic/vue` | None |
 | Vue and Vue Router | App framework | Evan You and contributors | MIT | npm packages `vue`, `vue-router` | None |
 | Pinia | Shared state | Eduardo San Martin Morote | MIT | npm package `pinia` | None |
-| Capacitor | Android app | Ionic | MIT | npm packages `@capacitor/*` | None |
+| Capacitor | Android app and saving | Ionic | MIT | npm packages `@capacitor/*` | None |
+| Workbox | Offline use | Google | MIT | npm packages `workbox-*`, added by `vite-plugin-pwa` | None |
 
 All sprites and icons were drawn by AI for this project.

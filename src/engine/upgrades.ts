@@ -1,11 +1,12 @@
 import { RARITY_WEIGHTS, RULES } from '../content/rules';
 import { UPGRADES } from '../content/upgrades';
 
-import { canChangeStats, changeStats } from './character';
+import { canChangeStats } from './character';
 import type { TextPart } from './describe';
-import { describeStat, describeStats, STATS } from './describe';
+import type { EffectInfo } from './effects';
+import { describeEffects, gainStats, getEffectInfos } from './effects';
 import { pickOne, pickWeighted } from './rng';
-import type { GameEvent, Rarity, RunState, UpgradeId } from './types';
+import type { ClassId, GameEvent, Rarity, RunState, UpgradeId } from './types';
 
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare'];
 
@@ -47,11 +48,7 @@ export function rollOffer(run: RunState): UpgradeId[] {
 export function gainUpgrade(run: RunState, id: UpgradeId, events: GameEvent[]): void {
   run.upgrades[id] = (run.upgrades[id] ?? 0) + 1;
   events.push({ type: 'upgradeGained', upgradeId: id });
-  const { stats } = UPGRADES[id];
-  if (stats) {
-    changeStats(run.character, stats);
-    events.push({ type: 'statsChanged', change: stats });
-  }
+  gainStats(run, UPGRADES[id], events);
 }
 
 /** Upgrades given without a choice are never Risky. */
@@ -61,30 +58,18 @@ export function gainRandomUpgrade(run: RunState, events: GameEvent[]): void {
 }
 
 /** Everything an upgrade does, as separate good and bad parts. */
-export function describeUpgrade(id: UpgradeId): TextPart[] {
-  const { description, stats = {} } = UPGRADES[id];
-  return [...describeStats(stats), ...(description ? [{ text: description, tone: 'good' as const }] : [])];
+export function describeUpgrade(id: UpgradeId, classId: ClassId): TextPart[] {
+  return describeEffects(UPGRADES[id], classId);
 }
 
 export interface UpgradeInfo {
   id: UpgradeId;
   name: string;
   rarity: Rarity;
-  /** Stat changes also show the value before and after, for the current character. */
-  effects: (TextPart & { change?: string })[];
+  effects: EffectInfo[];
 }
 
 export function getUpgradeInfo(run: RunState, id: UpgradeId): UpgradeInfo {
-  const { name, rarity, description, stats = {} } = UPGRADES[id];
-  const after = { ...run.character };
-  changeStats(after, stats);
-  const effects: UpgradeInfo['effects'] = STATS.filter((stat) => stats[stat]).map((stat) => {
-    const unit = stat === 'block' ? '%' : '';
-    return {
-      ...describeStat(stat, stats[stat] ?? 0),
-      change: `${run.character[stat]}${unit} → ${after[stat]}${unit}`,
-    };
-  });
-  if (description) effects.push({ text: description, tone: 'good' });
-  return { id, name, rarity, effects };
+  const { name, rarity } = UPGRADES[id];
+  return { id, name, rarity, effects: getEffectInfos(run.character, UPGRADES[id]) };
 }

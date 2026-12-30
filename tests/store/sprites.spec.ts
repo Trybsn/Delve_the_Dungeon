@@ -4,6 +4,8 @@ import { CLASSES } from '@/content/classes';
 import { ENEMIES } from '@/content/enemies';
 import { EVENTS } from '@/content/events';
 import { FLOORS } from '@/content/floors';
+import { RELICS } from '@/content/relics';
+import { SPECIAL_CHANGES } from '@/content/specialChanges';
 import { UPGRADES } from '@/content/upgrades';
 import { CHARACTER_SPRITES, PORTRAITS } from '@/sprites/characters';
 import { EFFECT_SPRITES } from '@/sprites/effects';
@@ -36,10 +38,16 @@ describe('sprites', () => {
     for (const rows of Object.values(EVENT_SPRITES)) expectSprite(rows, 32);
   });
 
-  it('has an icon for every status effect and upgrade', () => {
-    const statuses = ['guard', 'strength', 'enraged', 'weaken', 'poison', 'burn'];
-    expect(Object.keys(EFFECT_SPRITES).sort()).toEqual([...statuses, ...Object.keys(UPGRADES)].sort());
+  it('has an icon for every status effect, upgrade, relic and Special change', () => {
+    const statuses = ['guard', 'strength', 'enraged', 'exposed', 'weaken', 'poison', 'burn'];
+    const owned = [UPGRADES, RELICS, SPECIAL_CHANGES].flatMap((content) => Object.keys(content));
+    expect(Object.keys(EFFECT_SPRITES).sort()).toEqual([...statuses, ...owned].sort());
     for (const rows of Object.values(EFFECT_SPRITES)) expectSprite(rows, 12);
+  });
+
+  it('uses every picture only once', () => {
+    const pictures = [...Object.values(EFFECT_SPRITES), ...Object.values(EVENT_SPRITES)].map((rows) => rows.join('/'));
+    expect(new Set(pictures).size).toBe(pictures.length);
   });
 
   it.each(Object.entries(ICONS))('icon %s is 9×9', (_, rows) => {

@@ -1,8 +1,10 @@
+import { CLASSES, SPECIALS } from '../content/classes';
 import { EVENTS } from '../content/events';
 
-import { canChangeStats, changeStats, healCharacter } from './character';
+import { canChangeStats, canRevive, changeStats, healCharacter, revive } from './character';
 import type { TextPart } from './describe';
 import { describeEventChoice } from './describe';
+import { gainRandomSpecialChange, getMissingSpecialChanges } from './rewards';
 import { pickWeighted } from './rng';
 import type { EventChoiceDef, EventEffect, EventId, GameEvent, RunState } from './types';
 import { gainRandomUpgrade } from './upgrades';
@@ -31,23 +33,35 @@ function unavailableReason(run: RunState, choice: EventChoiceDef): string | unde
   return statsAllowed ? undefined : 'A stat would become too low';
 }
 
+/** The Old Master has nothing to teach a player who has every change to their Special. */
+function getChoices(run: RunState, eventId: EventId): EventChoiceDef[] {
+  const teaches = ({ outcomes }: EventChoiceDef) =>
+    outcomes.some(({ effects }) => effects.some(({ type }) => type === 'randomSpecialChange'));
+  const canLearn = getMissingSpecialChanges(run).length > 0;
+  return EVENTS[eventId].choices.filter((choice) => canLearn || !teaches(choice));
+}
+
 export function getEventChoices(run: RunState, eventId: EventId): EventChoiceInfo[] {
-  return EVENTS[eventId].choices.map((choice) => {
+  const special = SPECIALS[CLASSES[run.character.classId].special].name;
+  return getChoices(run, eventId).map((choice) => {
     const reason = unavailableReason(run, choice);
     return {
       id: choice.id,
       name: choice.name,
-      description: describeEventChoice(choice),
+      description: describeEventChoice(choice, special),
       available: reason === undefined,
       reason,
-      canKill: choice.outcomes.length > 1 && choice.outcomes.some(({ effects }) => hpLoss(effects) >= run.character.hp),
+      canKill:
+        choice.outcomes.length > 1 &&
+        !canRevive(run) &&
+        choice.outcomes.some(({ effects }) => hpLoss(effects) >= run.character.hp),
     };
   });
 }
 
 /** Applies a choice. Returns true if the player may now choose an upgrade. */
 export function applyEventChoice(run: RunState, eventId: EventId, choiceId: string, events: GameEvent[]): boolean {
-  const choice = EVENTS[eventId].choices.find(({ id }) => id === choiceId);
+  const choice = getChoices(run, eventId).find(({ id }) => id === choiceId);
   if (!choice) throw new Error(`Unknown choice: ${choiceId}`);
   const reason = unavailableReason(run, choice);
   if (reason) throw new Error(`${choiceId} is unavailable: ${reason}`);
@@ -78,6 +92,7 @@ function applyEffect(run: RunState, effect: EventEffect, events: GameEvent[]): v
     case 'loseHp':
       character.hp = Math.max(character.hp - effect.amount, 0);
       events.push({ type: 'damage', target: 'player', amount: effect.amount, blocked: 0, source: 'event' });
+      if (character.hp === 0) revive(run, events);
       break;
     case 'gainXp':
       character.xp += effect.amount;
@@ -89,6 +104,9 @@ function applyEffect(run: RunState, effect: EventEffect, events: GameEvent[]): v
       break;
     case 'randomUpgrade':
       gainRandomUpgrade(run, events);
+      break;
+    case 'randomSpecialChange':
+      gainRandomSpecialChange(run, events);
       break;
     case 'chooseUpgrade':
       break; // The run offers the upgrades after the event.

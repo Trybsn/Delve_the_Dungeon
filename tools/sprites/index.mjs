@@ -1,12 +1,13 @@
-/** Draws all sprites, and writes them to src/sprites, the Android icon and gallery/. Run with `npm run sprites`. */
+/** Draws all sprites, and writes them to src/sprites, the Android icon, the icons of the PWA and gallery/. Run with `npm run sprites`. */
 import { writeFileSync } from 'node:fs';
 
 import { PALETTE } from '../../src/sprites/palette.ts';
 
 import { CLASS_SPRITES, ENEMY_SPRITES, PORTRAITS } from './characters.mjs';
-import { STATUS_SPRITES, UPGRADE_SPRITES } from './effects.mjs';
+import { RELIC_SPRITES, SPECIAL_CHANGE_SPRITES, STATUS_SPRITES, UPGRADE_SPRITES } from './effects.mjs';
 import { EVENT_SPRITES, TORCH } from './events.mjs';
 import { writeGallery } from './gallery.mjs';
+import { toPng } from './png.mjs';
 
 const write = (path, text) => writeFileSync(new URL(`../../${path}`, import.meta.url), text);
 const list = (rows, indent) => rows.map((row) => `${indent}'${row}',\n`).join('');
@@ -44,11 +45,30 @@ writeSprites(
   EVENT_SPRITES,
   `\nexport const TORCH = [\n${list(TORCH(), '  ')}];\n`,
 );
-writeSprites('effects', 'effects', 'StatusId, UpgradeId', 'EFFECT_SPRITES', 'StatusId | UpgradeId', {
+writeSprites('effects', 'effects', 'RewardId, StatusId, UpgradeId', 'EFFECT_SPRITES', 'StatusId | UpgradeId | RewardId', {
   ...STATUS_SPRITES,
   ...UPGRADE_SPRITES,
+  ...SPECIAL_CHANGE_SPRITES,
+  ...RELIC_SPRITES,
 });
-writeGallery({ classes: CLASS_SPRITES, enemies: ENEMY_SPRITES, events: EVENT_SPRITES, statuses: STATUS_SPRITES });
+writeGallery({
+  classes: CLASS_SPRITES,
+  enemies: ENEMY_SPRITES,
+  events: EVENT_SPRITES,
+  statuses: STATUS_SPRITES,
+  upgrades: UPGRADE_SPRITES,
+  specialChanges: SPECIAL_CHANGE_SPRITES,
+  relics: RELIC_SPRITES,
+});
+
+// Drafts of the icons of the PWA. A device can cut off the corners of the maskable one, down to a circle.
+for (const [name, size, scale] of [
+  ['icon-192', 192, 5],
+  ['icon-512', 512, 14],
+  ['icon-maskable-512', 512, 9],
+]) {
+  write(`public/${name}.png`, toPng(CLASS_SPRITES.knight().toRows(), scale, '#2e2850', size, size));
+}
 
 // A draft of the Android icon: the Knight, 2dp for each pixel, inside the part that is never cut off.
 const paths = {};

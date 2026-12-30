@@ -24,6 +24,11 @@ export const RULES = {
   eliteHpPercent: 40,
   eliteDamagePercent: 25,
   finisherBelowPercent: 50,
+  lastStandBelowPercent: 40,
+  secondWindBelowPercent: 30,
+  /** What Head Start gives the Knight and the Mage. */
+  headStartStored: 10,
+  headStartCharges: 1,
 
   xpPerLevel: 20,
   /** Part of max HP healed by a level-up. Full healing would undo all damage after every second fight. */

@@ -3,10 +3,11 @@ import { EVENTS } from '../content/events';
 import { FLOORS } from '../content/floors';
 import { RULES } from '../content/rules';
 
-import { healCharacter } from './character';
+import { getPassives, healCharacter } from './character';
 import { createFight, healAfterFight, playTurn } from './combat';
 import { applyEventChoice } from './eventRules';
 import { generateMap, getReachableChambers } from './map';
+import { gainReward, rollRewards } from './rewards';
 import { pickOne } from './rng';
 import type { Choice, ClassId, EventId, FightState, GameEvent, RunState, StepResult } from './types';
 import { gainUpgrade, rollOffer } from './upgrades';
@@ -27,6 +28,9 @@ export function createRun(classId: ClassId, seed: number): RunState {
     phase: { type: 'map' },
     character: { classId, hp, maxHp: hp, attack, block, maxStamina: RULES.startStamina, level: 1, xp: 0 },
     upgrades: {},
+    relics: [],
+    specialChanges: [],
+    phoenixUsed: false,
     summary: { enemiesDefeated: 0, damageDealt: 0, turns: 0 },
   };
 }
@@ -56,6 +60,10 @@ export function applyChoice(current: RunState, choice: Choice): StepResult {
     if (!phase.options.includes(choice.upgradeId)) throw new Error(`${choice.upgradeId} isn't offered`);
     gainUpgrade(run, choice.upgradeId, events);
     levelUpOrReturnToMap(run, events);
+  } else if (choice.type === 'reward' && phase.type === 'reward') {
+    if (!phase.options.includes(choice.rewardId)) throw new Error(`${choice.rewardId} isn't offered`);
+    gainReward(run, choice.rewardId, events);
+    openNextFloor(run, events);
   } else {
     throw new Error(`The choice "${choice.type}" isn't possible in the phase "${phase.type}"`);
   }
@@ -97,7 +105,7 @@ function winFight(run: RunState, fight: FightState, events: GameEvent[]): void {
   levelUpOrReturnToMap(run, events);
 }
 
-/** Beating a boss heals to full. The boss reward will be offered here, before the next floor. */
+/** Beating a boss heals to full, and then offers its reward. */
 function finishFloor(run: RunState, events: GameEvent[]): void {
   if (run.floor === FLOORS.length) {
     run.phase = { type: 'victory' };
@@ -106,6 +114,11 @@ function finishFloor(run: RunState, events: GameEvent[]): void {
   }
   const { character } = run;
   events.push({ type: 'healed', target: 'player', amount: healCharacter(character, character.maxHp) });
+  run.phase = { type: 'reward', options: rollRewards(run) };
+  events.push({ type: 'rewardOffered' });
+}
+
+function openNextFloor(run: RunState, events: GameEvent[]): void {
   run.floor += 1;
   run.map = generateMap(run.rng);
   run.visited = [];
@@ -123,7 +136,9 @@ function levelUpOrReturnToMap(run: RunState, events: GameEvent[]): void {
   character.xp -= RULES.xpPerLevel;
   character.level += 1;
   events.push({ type: 'levelUp', level: character.level });
-  const healed = healCharacter(character, Math.round((character.maxHp * RULES.levelHealPercent) / 100));
+  const canHeal = getPassives(run).noLevelHeal === 0;
+  const heal = canHeal ? Math.round((character.maxHp * RULES.levelHealPercent) / 100) : 0;
+  const healed = healCharacter(character, heal);
   if (healed > 0) events.push({ type: 'healed', target: 'player', amount: healed });
   run.phase = { type: 'upgrade', source: 'level', options: rollOffer(run) };
 }

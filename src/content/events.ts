@@ -59,6 +59,14 @@ export const EVENTS: Record<EventId, EventDef> = {
       certain('leave', 'Leave'),
     ],
   },
+  oldMaster: {
+    name: 'Old Master',
+    text: 'An old fighter sits between burning candles. They look at your hands and nod.',
+    choices: [
+      certain('learn', 'Learn a technique', { type: 'stats', change: { maxHp: -8 } }, { type: 'randomSpecialChange' }),
+      certain('spar', 'Spar', { type: 'gainXp', amount: 10 }),
+    ],
+  },
   woundedTraveller: {
     name: 'Wounded Traveller',
     text: 'Someone leans against the wall, holding their side. Their pack lies open.',

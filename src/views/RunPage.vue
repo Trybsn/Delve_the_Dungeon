@@ -7,7 +7,13 @@
           <EndPhase :run="run" :cause="defeatCause" @new-run="leaveTo('/new')" @menu="leaveTo('/menu')" />
         </template>
         <template v-else>
-          <RunHeader :run="run" :compact="run.phase.type === 'fight'" @leave="leaveTo('/menu')" />
+          <RunHeader
+            :run="run"
+            :compact="run.phase.type === 'fight'"
+            :has-map="hasMap"
+            @map="mapOpen = true"
+            @leave="leaveTo('/menu')"
+          />
           <div v-if="run.phase.type !== 'fight'" class="result" role="status">
             <EffectText v-if="result.length > 0" :parts="result" />
           </div>
@@ -28,14 +34,14 @@
             @choose="choose"
           />
           <!-- The key clears the selection when one offer follows another. -->
-          <UpgradePhase
-            v-else-if="run.phase.type === 'upgrade'"
+          <OfferPhase
+            v-else-if="run.phase.type === 'upgrade' || run.phase.type === 'reward'"
             :key="run.rng.position"
             :run="run"
-            :options="run.phase.options"
-            :source="run.phase.source"
+            :phase="run.phase"
             @choose="choose"
           />
+          <MapModal :run="run" :open="mapOpen && hasMap" @close="mapOpen = false" />
         </template>
       </main>
     </ion-content>
@@ -49,9 +55,10 @@ import { computed, ref, watch } from 'vue';
 import EndPhase from './run/EndPhase.vue';
 import EventPhase from './run/EventPhase.vue';
 import FightPhase from './run/FightPhase.vue';
+import MapModal from './run/MapModal.vue';
 import MapPhase from './run/MapPhase.vue';
 import { describeDefeat, describeResult, describeTurn } from './run/narrate';
-import UpgradePhase from './run/UpgradePhase.vue';
+import OfferPhase from './run/OfferPhase.vue';
 
 import EffectText from '@/components/EffectText.vue';
 import RunHeader from '@/components/RunHeader.vue';
@@ -65,9 +72,12 @@ const playback = useFightPlayback();
 const turnMessage = ref('');
 const result = ref<TextPart[]>([]);
 const defeatCause = ref('');
+const mapOpen = ref(false);
 
 /** While a turn is playing, the screen shows the state at that moment instead of the final one. */
 const run = computed(() => playback.run.value ?? store.run);
+/** Between chambers, the map is the screen itself. After a boss, the next floor has a new one. */
+const hasMap = computed(() => ['fight', 'event', 'upgrade'].includes(run.value?.phase.type ?? ''));
 
 async function choose(choice: Choice): Promise<void> {
   const before = store.run;
@@ -94,6 +104,7 @@ function leaveTo(path: string): void {
 watch(
   () => store.run?.rng.seed,
   () => {
+    mapOpen.value = false;
     turnMessage.value = '';
     result.value = [];
   },

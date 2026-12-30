@@ -1,5 +1,6 @@
 import type { Passives, Rarity, StatChange, UpgradeDef, UpgradeId } from '../engine/types';
 
+import { lasting, namingSpecial, percentMore } from './lasting';
 import { RULES } from './rules';
 
 /** An upgrade whose whole effect is a stat change. */
@@ -13,7 +14,7 @@ function passiveUpgrade(
   rarity: Rarity,
   passive: keyof Passives,
   value: number,
-  describe: (value: number) => string,
+  describe: (value: number) => UpgradeDef['description'],
   extra: Partial<UpgradeDef> = {},
 ): UpgradeDef {
   return { name, rarity, passives: { [passive]: value }, description: describe(value), ...extra };
@@ -23,6 +24,7 @@ const turns = (count: number) => `${count} ${count === 1 ? 'turn' : 'turns'}`;
 
 const REST_BONUS = 1;
 const REST_BLOCK = 30;
+const DEEP_BREATH = `Rest restores ${REST_BONUS} more stamina and blocks ${REST_BLOCK}% of the enemy's attack`;
 
 export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
   // Common
@@ -44,28 +46,20 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     6,
     (value) => `The first Attack of each fight deals ${value} more damage`,
   ),
-  focusedStrike: passiveUpgrade(
-    'Focused Strike',
-    'common',
-    'afterRestBonus',
-    5,
-    (value) => `An Attack or Special right after Rest deals ${value} more damage`,
+  focusedStrike: passiveUpgrade('Focused Strike', 'common', 'afterRestBonus', 7, (value) =>
+    namingSpecial((special) => `Attack and ${special} deal ${value} more damage right after Rest`),
   ),
 
   // Uncommon
-  mastery: passiveUpgrade(
-    'Mastery',
-    'uncommon',
-    'specialPercent',
-    25,
-    (value) => `Special deals ${value}% more damage`,
+  mastery: passiveUpgrade('Mastery', 'uncommon', 'specialPercent', 25, (value) =>
+    namingSpecial((special) => `${special} deals ${percentMore(value)}`),
   ),
   thorns: passiveUpgrade(
     'Thorns',
     'uncommon',
     'thorns',
     2,
-    (value) => `Every enemy attack deals ${value} damage back to the enemy`,
+    (value) => `Each time an enemy attacks you, it takes ${value} damage`,
   ),
   quickStart: passiveUpgrade(
     'Quick Start',
@@ -80,14 +74,18 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     rarity: 'uncommon',
     limit: 1,
     passives: { restBonus: REST_BONUS, restBlock: REST_BLOCK },
-    description: `Rest restores ${REST_BONUS} more stamina and blocks ${REST_BLOCK}% of an attack`,
+    description: {
+      knight: `${DEEP_BREATH}, without storing it`,
+      mage: DEEP_BREATH,
+      rogue: DEEP_BREATH,
+    },
   },
   adrenaline: passiveUpgrade(
     'Adrenaline',
     'uncommon',
     'staminaRefillBelowPercent',
     50,
-    (value) => `The first time damage leaves you below ${value}% HP in a fight, stamina is fully restored`,
+    (value) => `Once per fight, when damage leaves you below ${value}% HP, restore all stamina`,
     { limit: 1 },
   ),
   finisher: passiveUpgrade(
@@ -95,7 +93,11 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     'uncommon',
     'finisherPercent',
     30,
-    (value) => `Attack and Special deal ${value}% more damage to enemies below ${RULES.finisherBelowPercent}% HP`,
+    (value) =>
+      namingSpecial(
+        (special) =>
+          `Attack and ${special} deal ${percentMore(value)} to enemies below ${RULES.finisherBelowPercent}% HP`,
+      ),
     { limit: 1 },
   ),
   guardBreaker: passiveUpgrade(
@@ -111,7 +113,7 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     'uncommon',
     'statusTurnsReduced',
     2,
-    (value) => `Poison, Burn and Weaken last ${turns(value)} less on you`,
+    (value) => `Poison, Burn and Weaken on you end ${turns(value)} earlier`,
     { limit: 1, stats: { maxHp: 5 } },
   ),
   glassEdge: statUpgrade('Glass Edge', 'uncommon', { attack: 3, maxHp: -8 }, { risky: true }),
@@ -121,4 +123,58 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     { block: 8, maxHp: 8, attack: -2 },
     { risky: true, mainlyBlock: true },
   ),
+
+  // Rare
+  endurance: statUpgrade('Endurance', 'rare', { maxStamina: 1, maxHp: 6 }, { limit: 2 }),
+  leech: passiveUpgrade(
+    'Leech',
+    'rare',
+    'healOnAttack',
+    2,
+    (value) => `Each Attack that deals damage heals you for ${value} HP`,
+    { limit: 2 },
+  ),
+  lastStand: passiveUpgrade(
+    'Last Stand',
+    'rare',
+    'lastStandPercent',
+    50,
+    (value) =>
+      namingSpecial(
+        (special) =>
+          `Attack and ${special} deal ${percentMore(value)} while you are below ${RULES.lastStandBelowPercent}% HP`,
+      ),
+    { limit: 1 },
+  ),
+  secondWind: passiveUpgrade(
+    'Second Wind',
+    'rare',
+    'secondWindHeal',
+    10,
+    (value) => `Once per fight, when your HP falls below ${RULES.secondWindBelowPercent}%, heal ${value} HP`,
+    { limit: 1 },
+  ),
+  headStart: {
+    name: 'Head Start',
+    rarity: 'rare',
+    limit: 1,
+    passives: { headStart: 1 },
+    description: {
+      knight: `Start each fight with ${RULES.headStartStored} damage stored for Retaliate`,
+      mage: `Start each fight with ${RULES.headStartCharges} Arcane Blast charge`,
+      rogue: 'Your first Backstab of each fight also works against an attacking enemy',
+    },
+  },
+  bloodPrice: {
+    name: 'Blood Price',
+    rarity: 'rare',
+    limit: 1,
+    risky: true,
+    ...lasting(
+      { missingStaminaHp: 2 },
+      () => 'You can Attack or Defend without enough stamina',
+      (value) => `Each missing stamina costs ${value.missingStaminaHp} HP`,
+    ),
+  },
+  bloodPact: statUpgrade('Blood Pact', 'rare', { maxStamina: 2, maxHpPercent: -25 }, { limit: 1, risky: true }),
 };

@@ -26,7 +26,7 @@ test('the class page fits on a small phone, and shows the Special of the selecte
 });
 
 test('the back arrow returns to the menu', async ({ page }) => {
-  for (const name of ['New run', 'Credits']) {
+  for (const name of ['New run', 'Best results', 'Credits']) {
     await page.goto('/menu');
     await page.getByRole('button', { name }).click();
     await page.getByRole('button', { name: 'Back' }).click();

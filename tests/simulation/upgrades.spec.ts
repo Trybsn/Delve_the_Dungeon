@@ -13,9 +13,9 @@ import { gainUpgrade } from '@/engine/upgrades';
 
 /** What characters have usually gained by the start of each floor, from the report of the balance tests. */
 const GAINED: Record<ClassId, StatChange[]> = {
-  knight: [{}, { maxHp: 10, attack: 1, block: 4 }, { maxHp: 20, attack: 3, block: 7 }],
-  mage: [{}, { maxHp: 13, attack: 1, block: 2 }, { maxHp: 28, attack: 2, block: 4 }],
-  rogue: [{}, { maxHp: 4, attack: 4, block: 1 }, { maxHp: 7, attack: 9, block: 2 }],
+  knight: [{}, { maxHp: 13, attack: 2, block: 6 }, { maxHp: 26, attack: 4, block: 10 }],
+  mage: [{}, { maxHp: 17, attack: 2, block: 2 }, { maxHp: 34, attack: 4, block: 3 }],
+  rogue: [{}, { maxHp: 4, attack: 5 }, { maxHp: 10, attack: 10 }],
 };
 const REGULAR_FIGHTS = 2;
 const EXTRA_HP = 200;

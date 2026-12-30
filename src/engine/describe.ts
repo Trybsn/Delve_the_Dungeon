@@ -13,6 +13,10 @@ const STAT_TEXTS: Record<keyof StatChange, (amount: string) => string> = {
   attack: (amount) => `${amount} attack damage`,
   block: (amount) => `${amount}% block`,
   maxStamina: (amount) => `${amount} max stamina`,
+  maxHpPercent: (amount) => `${amount}% max HP`,
+  // "−50% block" would look like percentage points.
+  blockPercent: (amount) => `Lose ${amount.slice(1)}% of your block`,
+  blockTo: (amount) => `Block is set to ${amount.slice(1)}%`,
 };
 
 export const STATS = Object.keys(STAT_TEXTS) as (keyof StatChange)[];
@@ -26,7 +30,7 @@ export function describeStats(change: StatChange): TextPart[] {
   return STATS.filter((stat) => change[stat]).map((stat) => describeStat(stat, change[stat] ?? 0));
 }
 
-function describeEffect(effect: EventEffect): TextPart[] {
+function describeEffect(effect: EventEffect, special: string): TextPart[] {
   switch (effect.type) {
     case 'heal':
       return [{ text: `heal ${effect.amount} HP`, tone: 'good' }];
@@ -42,16 +46,23 @@ function describeEffect(effect: EventEffect): TextPart[] {
       return [{ text: 'choose an upgrade', tone: 'good' }];
     case 'randomUpgrade':
       return [{ text: 'gain a random upgrade', tone: 'good' }];
+    case 'randomSpecialChange':
+      return [{ text: `+1 random change to ${special}`, tone: 'good' }];
   }
 }
 
 const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
 
-/** One line for each possible outcome, starting with its chance if the result isn't certain. */
-export function describeEventChoice(choice: EventChoiceDef): TextPart[][] {
+/**
+ * One line for each possible outcome, starting with its chance if the result isn't certain.
+ * `special` is the name of the player's Special.
+ */
+export function describeEventChoice(choice: EventChoiceDef, special: string): TextPart[][] {
   return choice.outcomes.map(({ chance, effects }) => {
     const parts: TextPart[] =
-      effects.length > 0 ? effects.flatMap(describeEffect) : [{ text: 'nothing happens', tone: 'neutral' }];
+      effects.length > 0
+        ? effects.flatMap((effect) => describeEffect(effect, special))
+        : [{ text: 'nothing happens', tone: 'neutral' }];
     const [first, ...rest] = parts;
     const text = chance === 100 ? capitalize(first.text) : `${chance}%: ${first.text}`;
     return [{ ...first, text }, ...rest];
@@ -87,5 +98,7 @@ export function describeMove(move: EnemyMove, damage = 0, guardReversed = false)
       return 'Restores some of its HP.';
     case 'charge':
       return 'Prepares a big attack for its next turn.';
+    case 'frozen':
+      return 'Its action is cancelled this turn.';
   }
 }
