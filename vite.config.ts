@@ -6,6 +6,8 @@ import { defineConfig } from 'vitest/config';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // GitHub Pages serves the game from a subfolder, see .github/workflows/pages.yml. Everything else uses the root.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [
     vue(),
     legacy(),
@@ -19,8 +21,8 @@ export default defineConfig({
         globIgnores: ['**/*-legacy*'],
       },
       manifest: {
-        name: 'Rogue Game',
-        short_name: 'Rogue Game',
+        name: 'Delve the Dungeon',
+        short_name: 'Delve the Dungeon',
         description: 'A turn-based roguelike with 3 classes, 3 floors and a boss on each floor',
         lang: 'en',
         display: 'standalone',

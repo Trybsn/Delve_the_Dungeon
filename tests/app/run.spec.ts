@@ -19,7 +19,7 @@ async function startRun(page: Page, seed: number, className = 'Knight'): Promise
       return original(array);
     };
   }, seed);
-  await page.goto('/menu');
+  await page.goto('menu');
   await page.getByRole('button', { name: 'New run' }).click();
   await page.getByRole('button', { name: new RegExp(`^${className}`) }).click();
   await page.getByRole('button', { name: `Start as ${className}` }).click();
@@ -130,7 +130,7 @@ test('going back asks before leaving, and the run can be continued', async ({ pa
 });
 
 test('a run address without a run opens the menu', async ({ page }) => {
-  await page.goto('/run');
+  await page.goto('run');
   await expect(page).toHaveURL(/\/menu$/);
 });
 
@@ -545,13 +545,13 @@ test('a run continues after the app is closed, and a fight starts again', async 
   await expect(page.locator('.enemy h2')).toHaveText(enemy!);
   await expect(page.locator('.stamina')).toContainText('Stamina 3/3');
 
-  await page.goto('/menu');
+  await page.goto('menu');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('section.fight')).toBeVisible();
 });
 
 test('a damaged save is explained, and a new run can be started', async ({ page }) => {
-  await page.goto('/menu');
+  await page.goto('menu');
   await page.evaluate(() => localStorage.setItem('CapacitorStorage.run', '{"version":0}'));
   await page.reload();
   await expect(page.getByRole('status')).toContainText("Your saved run can't be continued");
@@ -563,13 +563,13 @@ test('the best results show the furthest chamber', async ({ page }) => {
   await startRun(page, 1, 'Mage');
   await page.locator('.room.open').first().click();
   await expect(page.locator('section.fight')).toBeVisible();
-  await page.goto('/results');
+  await page.goto('results');
   await expect(page.locator('.result').nth(1)).toContainText('Furthest: floor 1, chamber 1');
   await expect(page.locator('.result').nth(0)).toContainText('Not played yet');
 });
 
 test('the game can be opened and played offline', async ({ page, context }) => {
-  await page.goto('/menu');
+  await page.goto('menu');
   await page.evaluate(async () => {
     const { active } = await navigator.serviceWorker.ready;
     if (active?.state === 'activated') return;
@@ -583,12 +583,17 @@ test('the game can be opened and played offline', async ({ page, context }) => {
 });
 
 test('the app can be installed', async ({ page, request }) => {
-  await page.goto('/menu');
+  await page.goto('menu');
   const link = await page.locator('link[rel="manifest"]').getAttribute('href');
   const manifest = await (await request.get(link!)).json();
-  expect(manifest).toMatchObject({ name: 'Rogue Game', display: 'standalone', orientation: 'portrait' });
-  for (const { src } of manifest.icons)
-    expect((await request.get(`/${src}`)).headers()['content-type']).toBe('image/png');
+  expect(manifest).toMatchObject({ name: 'Delve the Dungeon', display: 'standalone', orientation: 'portrait' });
+  // The addresses of the pictures also have to be right when the game is in a subfolder.
+  const inPage = await page
+    .locator('link[rel~="icon"], link[rel="apple-touch-icon"]')
+    .evaluateAll((links) => links.map((el) => (el as HTMLLinkElement).href));
+  expect(inPage).toHaveLength(2);
+  for (const src of [...inPage, ...manifest.icons.map((icon: { src: string }) => icon.src)])
+    expect((await request.get(src)).headers()['content-type'], src).toBe('image/png');
 });
 
 for (const [width, height] of [

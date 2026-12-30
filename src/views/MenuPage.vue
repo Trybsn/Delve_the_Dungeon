@@ -6,7 +6,7 @@
           <CharacterSprite name="knight" :scale="3" />
           <CharacterSprite name="slimeKing" :scale="3" />
         </WallScene>
-        <h1>Rogue Game</h1>
+        <h1>Delve the Dungeon</h1>
         <p v-if="store.isSaveDamaged" class="notice" role="status">
           Your saved run can't be continued. It is damaged, or from another version of the game.
         </p>

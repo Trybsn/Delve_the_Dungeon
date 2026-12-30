@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 test('opens the main menu', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await expect(page).toHaveURL(/\/menu$/);
-  await expect(page.getByRole('heading', { name: 'Rogue Game' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Delve the Dungeon' })).toBeVisible();
 });
 
 test('the class page fits on a small phone, and shows the Special of the selected class', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto('/new');
+  await page.goto('new');
   const start = page.locator('.start');
   const before = await start.boundingBox();
   for (const [name, special] of [
@@ -27,7 +27,7 @@ test('the class page fits on a small phone, and shows the Special of the selecte
 
 test('the back arrow returns to the menu', async ({ page }) => {
   for (const name of ['New run', 'Best results', 'Credits']) {
-    await page.goto('/menu');
+    await page.goto('menu');
     await page.getByRole('button', { name }).click();
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(page).toHaveURL(/\/menu$/);

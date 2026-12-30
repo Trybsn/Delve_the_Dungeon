@@ -36,3 +36,13 @@ npm-debug.log*
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Internal files, which stay on this computer because the repository is public
+/docs/specification.*
+/docs/development-plan.md
+/docs/balance-report.md
+/CLAUDE.md
+/CLAUDE.local.md
+/.claude/
+/showcase/
+/backup/

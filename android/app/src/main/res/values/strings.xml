@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Rogue Game</string>
-    <string name="title_activity_main">Rogue Game</string>
+    <string name="app_name">Delve the Dungeon</string>
+    <string name="title_activity_main">Delve the Dungeon</string>
     <string name="package_name">io.github.trybsn.roguegame</string>
     <string name="custom_url_scheme">io.github.trybsn.roguegame</string>
 </resources>

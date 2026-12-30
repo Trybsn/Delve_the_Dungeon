@@ -2,7 +2,7 @@
 
 A short roguelike with turn-based combat, played in portrait on a phone or in a browser. The player picks a class, chooses a path through three floors, and fights a boss at the end of each one. A full run should take about 20–30 minutes.
 
-The rules here are agreed. All numbers were tuned with automatic runs on December 29 and 30, 2026 (see [balance-report.md](balance-report.md)), and still have to be playtested. Items marked **(call)** are details filled in while writing this document, and can be changed freely.
+The rules here are agreed. All numbers were tuned with automatic runs on December 29 and 30, 2026, and still have to be playtested. Items marked **(call)** are details filled in while writing this document, and can be changed freely.
 
 ## 1. A run
 

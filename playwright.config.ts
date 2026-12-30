@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // The tests use the production build on their own port, so an open `npm run dev` can't affect them.
 const port = 5183;
-const baseURL = `http://localhost:${port}`;
+// The same folder as in vite.config.ts. The tests open relative addresses, so they work in any folder.
+const baseURL = `http://localhost:${port}${process.env.BASE_PATH ?? '/'}`;
 
 export default defineConfig({
   testDir: './tests/app',
